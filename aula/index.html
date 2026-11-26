@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Duelos en el aula · Tema 6</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.7.1/firebase-app-compat.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.7.1/firebase-database-compat.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.7.1/firebase-auth-compat.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#F4F6F8;color:#1C2430;min-height:100vh}
+.wrap{max-width:1100px;margin:0 auto;padding:14px}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+h1{font-size:1.5rem;color:#1C2430}h1 span{color:#2E7D4F}
+.sub{font-size:.85rem;color:#4A5563}
+h2{font-size:1.15rem;margin-bottom:10px}h3{font-size:1rem;margin:12px 0 6px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;background:#fff;border-radius:12px;padding:4px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.tabs button{flex:1 1 auto;padding:9px 10px;border:none;border-radius:9px;background:none;font-weight:600;color:#2E7D4F;cursor:pointer;font-size:.88rem}
+.tabs button.on{background:#2E7D4F;color:#fff}
+.card{background:#fff;border-radius:14px;padding:16px;box-shadow:0 2px 8px rgba(0,0,0,.06);margin-bottom:12px}
+.btn{display:inline-block;padding:10px 16px;border:none;border-radius:10px;font-weight:700;cursor:pointer;font-size:.95rem;background:#2E7D4F;color:#fff;min-height:44px}
+.btn.sec{background:#E5E7EB;color:#1C2430}.btn.red{background:#A33A2A}.btn.blue{background:#1D4E89}.btn.sm{padding:6px 10px;min-height:34px;font-size:.82rem}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.big{font-size:1.15rem;padding:16px 20px;width:100%;margin-top:8px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.pill{display:inline-block;padding:3px 10px;border-radius:12px;font-size:.78rem;font-weight:700}
+.p-pend{background:#E5E7EB;color:#374151}.p-rev{background:#FEF3C7;color:#92400E}.p-val{background:#DCFCE7;color:#166534}.p-sol{background:#DBEAFE;color:#1E40AF}
+.aviso{background:#FEF9C3;border:2px solid #FACC15;border-radius:12px;padding:12px;margin-bottom:12px;font-size:.92rem}
+.err{background:#FEE2E2;border:2px solid #FCA5A5;border-radius:12px;padding:12px;margin-bottom:12px}
+.ok{background:#DCFCE7;border:2px solid #86EFAC;border-radius:12px;padding:12px;margin-bottom:12px}
+table{width:100%;border-collapse:collapse;font-size:.88rem}th,td{padding:7px 6px;border-bottom:1px solid #E5E7EB;text-align:left;vertical-align:top}th{background:#F9FAFB}
+.status{font-size:.72rem;color:#6B7280;text-align:right}
+select,input,textarea{padding:9px;border:2px solid #D1D5DB;border-radius:9px;font-size:.95rem;font-family:inherit}
+.score{display:flex;justify-content:center;align-items:center;gap:18px;font-size:1.1rem;font-weight:700;margin:6px 0 12px}
+.score b{font-size:2.6rem;color:#1D4E89}
+.enun{font-size:1.45rem;line-height:1.35;font-weight:700;padding:18px;background:#EEF2FF;border-radius:12px;margin:10px 0}
+.sol{background:#ECFDF5;border:2px solid #6EE7B7;border-radius:12px;padding:14px;margin:10px 0}
+.qitem{padding:10px;border:2px solid #E5E7EB;border-radius:10px;margin-bottom:8px;cursor:pointer;background:#fff;width:100%;text-align:left;font-size:.95rem}
+.qitem:hover{border-color:#2E7D4F}
+.cell{width:34px;height:30px;border-radius:6px;border:none;cursor:pointer;font-weight:700;font-size:.75rem}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:14px;z-index:50}
+.modal .card{max-width:520px;width:100%}
+.chain{display:flex;align-items:stretch;gap:6px;flex-wrap:wrap}
+.chain div{flex:1 1 130px;border:2px solid currentColor;border-radius:10px;padding:8px;text-align:center;font-weight:600;font-size:.88rem;background:#fff;color:#1C2430}
+.chev{flex:0 0 auto!important;border:none!important;align-self:center;padding:0!important;font-size:1.3rem;background:none!important}
+.band{border-radius:14px;padding:12px;margin-bottom:10px}
+.g{background:#EAF4EC;color:#2E7D4F}.r{background:#F8ECE8;color:#A33A2A}
+.chip{display:inline-block;padding:5px 11px;margin:0 6px 6px 0;border-radius:16px;border:2px solid #2E7D4F;font-weight:600;font-size:.85rem;background:#fff}
+.doc p,.doc li{line-height:1.5;margin-bottom:6px}.doc ul,.doc ol{padding-left:22px;margin-bottom:8px}
+.small{font-size:.8rem;color:#6B7280}
+.footer{text-align:center;color:#9CA3AF;font-size:.72rem;margin-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<div><h1>⚔️ Duelos <span>en el aula</span></h1><div class="sub">Tema 6 · Del resurgir urbano a la crisis de la Edad Media · 2.º ESO</div></div>
+<div id="who" class="row"></div>
+</header>
+<div id="tabs"></div>
+<div id="main"><div class="card">Cargando…</div></div>
+<div class="status" id="status"></div>
+<p class="footer">Salesianos Triana · Geografía e Historia · Los datos se guardan en tiempo real</p>
+</div>
+<div id="modal"></div>
+<script>
+const GUIA_HTML = `
+<p>Tus apuntes son tu llave: cuando el profesor valida los de un bloque, se desbloquean sus 10 preguntas. Se hacen <b>a mano, en el cuaderno</b>, con el libro abierto y con tus palabras.</p>
+<h3>Los cinco pasos</h3>
+<ol>
+<li><b>Leer.</b> Lee el apartado entero sin escribir. Mira títulos, imágenes, mapas y gráficos. ¿De qué trata en una frase?</li>
+<li><b>Seleccionar.</b> Busca lo importante: negritas, causas, consecuencias, fechas y cifras. La infografía del bloque te dice qué no puede faltar.</li>
+<li><b>Organizar.</b> Título del bloque y un apartado por cada epígrafe del libro (1.1, 1.2…). Frases cortas o guiones. Deja margen.</li>
+<li><b>Definir.</b> Recuadro de conceptos clave, cada uno en una o dos líneas con tus palabras. Si no se lo sabrías explicar a un compañero, aún no está bien definido.</li>
+<li><b>Relacionar.</b> Al menos una cadena de causas y consecuencias con flechas (→). Cada flecha se lee «provoca». También vale una tabla para comparar.</li>
+</ol>
+<h3>Lo que revisa el profesor</h3>
+<ul>
+<li>Título del bloque y apartados identificados.</li><li>Ideas esenciales completas.</li><li>Explicaciones que se entienden, mejor con tus palabras.</li><li>Conceptos clave definidos.</li><li>Al menos una relación de causa y consecuencia.</li><li>Letra y orden que se pueden leer.</li><li>Corregidos los errores señalados.</li>
+</ul>
+<p class="small">No cuenta el número de páginas ni la decoración.</p>
+<h3>Ejemplo completo: bloque 1</h3>
+<div class="card" style="background:#FAFAF7">
+<p><b>BLOQUE 1. LOS CAMBIOS DEL SIGLO XI</b></p>
+<p><b>Introducción.</b> Tras el fin del Imperio romano hubo siglos de guerras. Desde el siglo XI hay más paz, y eso permite que la economía y la sociedad cambien.</p>
+<p><b>1.1. El desarrollo agrícola.</b> Se produce más porque se cultiva más tierra y porque cada tierra rinde más.</p>
+<ul>
+<li><i>Más tierra:</i> roturación (bosques → campos) y desecación (secar pantanos y marismas).</li>
+<li><i>Más rendimiento:</i> nuevos métodos (abono, regadío, rotación trienal) e innovaciones técnicas (arado con ruedas y vertedera, animales de tiro con collera y herradura, molinos, herramientas de hierro).</li>
+<li><i>Rotación trienal:</i> la tierra se divide en tres partes; cada año una lleva cereal, otra legumbres y otra descansa (barbecho). Al año siguiente se cambian.</li>
+</ul>
+<p><b>1.2. El crecimiento de la población.</b></p>
+<ul>
+<li>Más alimentos → mejor alimentación → menos enfermedades y menos mortalidad infantil.</li>
+<li>De <b>40 millones</b> a <b>casi 75 millones</b> de europeos (siglo XI – finales del XIII).</li>
+<li>Más gente → hacen falta más tierras. Aun así hay más campesinos que tierras: muchos emigran a las ciudades.</li>
+<li>La esperanza de vida seguía siendo baja (no pasaba de 35 años).</li>
+</ul>
+<p><b>Conceptos clave</b></p>
+<ul>
+<li><b>Roturación:</b> arar por primera vez tierras que no se cultivaban para convertirlas en campos.</li>
+<li><b>Rotación trienal:</b> dividir la tierra en tres partes e ir cambiando cada año qué se siembra en cada una.</li>
+<li><b>Barbecho:</b> parte de la tierra que se deja sin cultivar un año para que descanse.</li>
+<li><b>Arado de vertedera:</b> arado con ruedas y una pieza que da la vuelta a la tierra; ara más hondo.</li>
+<li><b>Rendimiento agrícola:</b> lo que produce un trozo de tierra.</li>
+</ul>
+<p><b>Mi esquema:</b> Estabilidad → más tierras + nuevos métodos + innovaciones → más producción → más alimentos → <b>más población</b> → hacen falta más tierras → … La población es <b>causa y consecuencia</b>.</p>
+</div>
+<h3>Plantilla con apoyo progresivo</h3>
+<p><b>Nivel 1 · Guiado</b> (copia y completa):</p>
+<div class="card" style="background:#FAFAF7;font-family:monospace;font-size:.9rem">
+BLOQUE __ . ____________________<br>
+De qué trata en una frase: En este bloque aprendo que ____________.<br>
+Apartado ___: · Idea 1: ________ porque ________ · Idea 2: ________ · Dato (fecha o cifra): ________<br>
+Apartado ___: · Idea 1: ________ · Idea 2: ________<br>
+Conceptos clave: ________ es ________ · ________ es ________<br>
+Causa y consecuencia: ________ → ________ → ________
+</div>
+<p><b>Nivel 2 · Con estructura:</b> título, frase resumen, un apartado por epígrafe con guiones, recuadro de conceptos y una cadena causal o tabla.</p>
+<p><b>Nivel 3 · Autónomo:</b> el formato que quieras (esquema, mapa mental, tabla, texto), cumpliendo las siete normas.</p>
+<p class="small">Normalmente: nivel 1 en los bloques 1–2, nivel 2 en los 3–5 y nivel 3 desde el 6. Cada uno puede quedarse en un nivel el tiempo que necesite.</p>
+<h3>Errores frecuentes</h3>
+<ul>
+<li><b>Copiar párrafos del libro:</b> lee, cierra el libro y escríbelo como lo dirías tú.</li>
+<li><b>Definir con la misma palabra</b> («roturación es roturar»): explica qué se hace y para qué.</li>
+<li><b>Flechas sin sentido:</b> léelas como «provoca»; si no tiene sentido, sobra.</li>
+<li><b>Mezclar creencias medievales y explicaciones actuales:</b> dos columnas, «entonces se creía» y «hoy sabemos».</li>
+</ul>
+<h3>Apoyos</h3>
+<ul>
+<li>Plantilla de nivel 1 todo el tiempo que haga falta.</li><li>Un epígrafe cada vez.</li><li>Preguntas en tandas de 5.</li><li>Ensayo de duelo antes de la liga.</li><li>En los duelos no hay cronómetro.</li>
+</ul>`;
+
+const REGLAMENTO_HTML = `
+<p>Duelo oral entre dos compañeros, de memoria, sin árbitro. La app muestra los turnos, las preguntas y el marcador, pero <b>no corrige</b>: sois vosotros quienes comprobáis la respuesta con el solucionario.</p>
+<h3>Antes de empezar</h3>
+<ol>
+<li>Los dos tenéis que tener <b>validados los 10 bloques</b>: en todos los duelos entran preguntas de cualquier bloque.</li>
+<li>Uno reta al otro desde <b>Liga</b>; el otro acepta en su Chromebook.</li>
+<li>Jugáis <b>piedra, papel o tijeras</b> en persona. Los dos marcáis en la app quién empieza preguntando.</li>
+</ol>
+<h3>Cada pregunta</h3>
+<ol>
+<li>Quien pregunta elige una pregunta disponible y <b>lee solo el enunciado</b> en voz alta.</li>
+<li>El compañero responde de memoria, sin materiales, y pulsa «Ya he respondido» o «No lo sé».</li>
+<li>Quien pregunta <b>dice también su respuesta en voz alta</b> (solo cuenta si el compañero falla) y pulsa «Mostrar solución».</li>
+<li>Leéis juntos la solución y las <b>ideas mínimas</b>. No hace falta decirlo igual: vale si están las ideas.</li>
+<li>Cada uno marca qué ha pasado. Si coincidís, el punto se suma en las dos pantallas.</li>
+</ol>
+<table>
+<tr><th>Qué ha pasado</th><th>Punto para</th></tr>
+<tr><td>Acierta quien responde</td><td>Quien responde</td></tr>
+<tr><td>Falla quien responde y acierta quien pregunta</td><td>Quien pregunta</td></tr>
+<tr><td>Fallan los dos</td><td>Quien responde</td></tr>
+</table>
+<h3>Turnos, final y puntos</h3>
+<ul>
+<li>El turno de preguntar <b>alterna siempre</b>, gane quien gane el punto.</li>
+<li>Ninguna pregunta se repite dentro del mismo duelo. En otros duelos sí puede volver a salir.</li>
+<li>Gana quien llega antes a <b>3 puntos de marcador</b>. Solo hay tres resultados posibles: 3–0, 3–1 o 3–2.</li>
+<li>Al terminar, los dos confirmáis el resultado. Se registra una sola vez.</li>
+<li><b>Puntos de liga:</b> victoria 3, derrota 1. No los confundas con los puntos del marcador.</li>
+</ul>
+<h3>Desacuerdos y problemas</h3>
+<ul>
+<li>Si no coincidís al marcar el punto, la app os pide releer las ideas mínimas y votar otra vez.</li>
+<li>Si seguís sin coincidir, esa pregunta se anula, queda una incidencia para el profesor y seguís con otra.</li>
+<li>Si no estáis de acuerdo con el resultado final, pulsad «Pedir revisión al profesor».</li>
+<li>Si se cierra el Chromebook, volved a entrar: el duelo sigue donde estaba.</li>
+</ul>
+<h3>Liga y asistencia</h3>
+<ul>
+<li>Cada alumno se enfrenta <b>una vez</b> a cada compañero de su clase.</li>
+<li>Si faltas a una jornada, tienes que completar tus duelos en las demás.</li>
+<li>Si faltas a dos o más jornadas, harás una <b>prueba alternativa</b>.</li>
+<li>La ausencia de un rival no da la victoria a nadie. Un duelo pendiente no es una derrota.</li>
+<li>La clasificación se ordena por el porcentaje de puntos sobre los duelos que podías jugar.</li>
+</ul>`;
+
+const BANCO = {"bloques": {"1": "Los cambios del siglo XI", "2": "El resurgir de las ciudades", "3": "La ciudad como centro económico", "4": "Los gremios", "5": "Hacia el fin del feudalismo", "6": "La ciudad como centro cultural", "7": "Crisis agrícola y demográfica", "8": "La peste negra, ¿un castigo divino?", "9": "Conflictos sociales y políticos", "10": "El fin de la Europa medieval"}, "apartados": {"1": "1", "2": "2", "3": "3", "4": "4", "5": "5", "6": "6", "7": "11", "8": "12", "9": "13", "10": "14"}, "preguntas": [{"id": "001", "bloque": 1, "enunciado": "¿Qué situación política comenzó en Europa a partir del siglo XI y favoreció los cambios económicos?", "respuesta": "Una época de relativa paz y mayor estabilidad política.", "ideas": ["Paz o menos guerras", "Estabilidad política"], "pagina": "170"}, {"id": "002", "bloque": 1, "enunciado": "¿Qué es la roturación?", "respuesta": "Convertir en campos de cultivo tierras que no se cultivaban, como los bosques.", "ideas": ["Tierras no cultivadas (p. ej., bosques)", "Se transforman en campos de cultivo"], "pagina": "170, 190"}, {"id": "003", "bloque": 1, "enunciado": "Además de la roturación, ¿qué otra técnica se usó para ampliar el espacio cultivado?", "respuesta": "La desecación de tierras pantanosas, marismas o tierras ocupadas por el mar.", "ideas": ["Desecación (secar pantanos o marismas)"], "pagina": "170"}, {"id": "004", "bloque": 1, "enunciado": "Cita dos nuevos métodos de cultivo que se aplicaron desde el siglo XI.", "respuesta": "Dos de estos: el uso de abono, el regadío y la rotación trienal.", "ideas": ["Dos de: abono, regadío, rotación trienal"], "pagina": "170"}, {"id": "005", "bloque": 1, "enunciado": "¿En qué consistía la rotación trienal?", "respuesta": "La tierra se dividía en tres partes y cada año se cambiaba lo que se cultivaba en cada una: cereales, legumbres y una parte en barbecho.", "ideas": ["Tres partes", "Se cambian los cultivos cada año", "Una parte en barbecho"], "pagina": "170"}, {"id": "006", "bloque": 1, "enunciado": "¿Qué es el barbecho?", "respuesta": "La parte de la tierra que se deja sin cultivar durante un tiempo para que descanse.", "ideas": ["Tierra sin cultivar", "Para que descanse"], "pagina": "170"}, {"id": "007", "bloque": 1, "enunciado": "¿Qué ventaja tenía el arado con ruedas y vertedera?", "respuesta": "Removía la tierra con más facilidad y más profundamente, así las semillas tenían más humedad, nutrientes y protección.", "ideas": ["Remueve la tierra más hondo o más fácil", "Mejora el crecimiento de las semillas"], "pagina": "170"}, {"id": "008", "bloque": 1, "enunciado": "Aparte del arado, cita dos innovaciones técnicas agrícolas de esta época.", "respuesta": "Dos de estas: animales de tiro (bueyes y caballos) con mejores aperos como la collera y la herradura, molinos de viento o de agua, y herramientas de hierro (hoces, guadañas).", "ideas": ["Dos de: animales de tiro / aperos, molinos, herramientas de hierro"], "pagina": "170"}, {"id": "009", "bloque": 1, "enunciado": "¿Cuánto creció la población europea entre el siglo XI y finales del XIII?", "respuesta": "Pasó de 40 millones a casi 75 millones de habitantes.", "ideas": ["De 40 millones", "A casi 75 millones"], "pagina": "171"}, {"id": "010", "bloque": 1, "enunciado": "Verdadero o falso (justifica): «El aumento de la población fue solo una consecuencia de las mejoras agrícolas».", "respuesta": "Falso. También fue causa: al haber más gente, hubo que roturar nuevas tierras y producir más alimentos.", "ideas": ["Falso", "La población también es causa: obliga a cultivar más tierras"], "pagina": "171"}, {"id": "011", "bloque": 2, "enunciado": "¿Qué era un burgo?", "respuesta": "Un núcleo donde se instalaban artesanos y mercaderes, junto a una antigua ciudad, un castillo o un monasterio, en torno a un mercado. Es la ciudad medieval.", "ideas": ["Lugar de residencia de artesanos y mercaderes", "Junto a ciudad, castillo o monasterio / en torno al mercado"], "pagina": "172"}, {"id": "012", "bloque": 2, "enunciado": "¿Cómo se llamaba a los habitantes de los burgos?", "respuesta": "Burgueses.", "ideas": ["Burgueses"], "pagina": "172"}, {"id": "013", "bloque": 2, "enunciado": "¿Qué son los excedentes agrícolas?", "respuesta": "La cantidad de producto que supera lo que se necesita o se había previsto producir; se puede vender en el mercado.", "ideas": ["Lo que sobra de la producción", "Se puede vender"], "pagina": "172–173"}, {"id": "014", "bloque": 2, "enunciado": "Cita dos lugares favorables para que creciera un burgo.", "respuesta": "Dos de estos: cerca de un puente, en una ruta comercial, en una ruta de peregrinación como el Camino de Santiago, o junto a un puerto.", "ideas": ["Dos de: puente, ruta comercial, ruta de peregrinación, puerto"], "pagina": "172"}, {"id": "015", "bloque": 2, "enunciado": "¿Qué era un fuero o carta de privilegios?", "respuesta": "Un documento que el rey entregaba a una ciudad y que le daba autonomía política y económica frente a los señores feudales.", "ideas": ["Lo concede el rey", "Da libertad o autonomía a la ciudad frente a los señores"], "pagina": "172–173"}, {"id": "016", "bloque": 2, "enunciado": "Cita dos derechos que un fuero daba a los habitantes de un burgo.", "respuesta": "Dos de estos: autogobernarse; abrir negocios y mercados; viajar, tener propiedades, heredar o casarse.", "ideas": ["Dos de: autogobierno, negocios y mercados, viajar, propiedades, heredar, casarse"], "pagina": "172"}, {"id": "017", "bloque": 2, "enunciado": "¿Qué daba la burguesía al rey a cambio de los fueros, y para qué lo usaba el rey?", "respuesta": "Le pagaba impuestos. El rey usaba ese dinero en sus luchas contra la nobleza y para aumentar sus dominios.", "ideas": ["Impuestos", "Para luchar contra la nobleza o ampliar sus dominios"], "pagina": "172"}, {"id": "018", "bloque": 2, "enunciado": "¿Qué era el concejo y quién lo presidía?", "respuesta": "El órgano de gobierno de la ciudad, formado por representantes de los vecinos (concejales), presidido por un alcalde.", "ideas": ["Gobierno de la ciudad con concejales", "Lo preside el alcalde"], "pagina": "172"}, {"id": "019", "bloque": 2, "enunciado": "¿Qué era el patriciado urbano?", "respuesta": "El grupo privilegiado formado por las familias más ricas de comerciantes y banqueros, que controlaban el gobierno municipal.", "ideas": ["Familias más ricas (comerciantes, banqueros)", "Controlan el gobierno de la ciudad"], "pagina": "172"}, {"id": "020", "bloque": 2, "enunciado": "Verdadero o falso (justifica): «Las ciudades medievales eran grandes y estaban bien planificadas».", "respuesta": "Falso. Eran pequeñas (entre 15 000 y 50 000 habitantes) y crecían sin planificación, con calles estrechas e irregulares.", "ideas": ["Falso", "Pequeñas y sin planificar"], "pagina": "173"}, {"id": "021", "bloque": 3, "enunciado": "¿En qué se basaba la riqueza de la burguesía?", "respuesta": "En el dinero que obtenía por su trabajo, por la venta de sus productos o por los beneficios de sus negocios, no en la posesión de tierras.", "ideas": ["En el dinero (trabajo, ventas, negocios)", "No en la tierra"], "pagina": "174"}, {"id": "022", "bloque": 3, "enunciado": "¿Quiénes formaban la alta burguesía?", "respuesta": "Los grandes mercaderes y banqueros, ricos e influyentes.", "ideas": ["Grandes mercaderes", "Banqueros"], "pagina": "174"}, {"id": "023", "bloque": 3, "enunciado": "¿Quiénes formaban la pequeña burguesía?", "respuesta": "Los artesanos y pequeños comerciantes, que vivían modestamente.", "ideas": ["Artesanos", "Pequeños comerciantes"], "pagina": "174"}, {"id": "024", "bloque": 3, "enunciado": "¿Dónde se realizaba el trabajo artesanal?", "respuesta": "En pequeños talleres situados en la propia vivienda del artesano, que se abrían a la calle como tienda.", "ideas": ["Talleres en la propia casa", "Abiertos a la calle como tienda"], "pagina": "174"}, {"id": "025", "bloque": 3, "enunciado": "¿Qué era una lonja?", "respuesta": "Un edificio donde los grandes mercaderes realizaban sus intercambios comerciales.", "ideas": ["Edificio de comercio de los grandes mercaderes"], "pagina": "174"}, {"id": "026", "bloque": 3, "enunciado": "¿Qué diferencia había entre una feria y un mercado semanal?", "respuesta": "El mercado se celebraba cada semana; la feria era un mercado extraordinario que se celebraba de forma periódica (algunas, una vez al año), al que acudían comerciantes de lejos.", "ideas": ["Mercado: semanal", "Feria: extraordinaria y menos frecuente"], "pagina": "174"}, {"id": "027", "bloque": 3, "enunciado": "¿Qué era la Hansa?", "respuesta": "Una asociación de ciudades del mar del Norte y del Báltico (como Lübeck o Hamburgo) que protegía y controlaba el comercio de sus asociados.", "ideas": ["Asociación de ciudades del norte (mar del Norte y Báltico)", "Controlaba y protegía el comercio"], "pagina": "175"}, {"id": "028", "bloque": 3, "enunciado": "¿Cuáles eran los dos grandes centros comerciales e industriales de Europa?", "respuesta": "Flandes y el norte de Italia.", "ideas": ["Flandes", "Norte de Italia"], "pagina": "175"}, {"id": "029", "bloque": 3, "enunciado": "¿Qué era una letra de cambio?", "respuesta": "Un documento escrito por el que una persona ordena a otra que pague una cantidad de dinero en un plazo determinado.", "ideas": ["Documento escrito", "Orden de pagar una cantidad en un plazo"], "pagina": "175"}, {"id": "030", "bloque": 3, "enunciado": "¿Qué tipo de productos llegaban de Oriente por la ruta del Mediterráneo? Pon dos ejemplos.", "respuesta": "Productos de lujo, como sedas, especias o perfumes.", "ideas": ["Productos de lujo", "Dos de: sedas, especias, perfumes"], "pagina": "175"}, {"id": "031", "bloque": 4, "enunciado": "¿Qué era un gremio?", "respuesta": "Una corporación local de artesanos de un mismo oficio o de oficios relacionados.", "ideas": ["Asociación de artesanos", "Del mismo oficio y de la misma ciudad"], "pagina": "176"}, {"id": "032", "bloque": 4, "enunciado": "¿Para qué surgieron los gremios?", "respuesta": "Para ayudarse entre los asociados y defender los intereses comunes de cada oficio.", "ideas": ["Ayuda mutua", "Defender los intereses del oficio"], "pagina": "176"}, {"id": "033", "bloque": 4, "enunciado": "¿En qué siglos surgieron los gremios?", "respuesta": "En los siglos XII y XIII.", "ideas": ["Siglos XII y XIII"], "pagina": "176"}, {"id": "034", "bloque": 4, "enunciado": "¿Para qué servía el fondo común de un gremio?", "respuesta": "Para ayudar a los agremiados que pasaban apuros; lo aportaban los propios artesanos.", "ideas": ["Ayudar a los miembros en apuros"], "pagina": "176"}, {"id": "035", "bloque": 4, "enunciado": "¿Quién era el maestro dentro del taller?", "respuesta": "El dueño del taller, de las herramientas y de los materiales, con gran dominio del oficio.", "ideas": ["Dueño del taller (y herramientas)", "Domina el oficio"], "pagina": "176"}, {"id": "036", "bloque": 4, "enunciado": "¿En qué se diferenciaba un oficial de un aprendiz?", "respuesta": "El oficial era un artesano contratado que cobraba un sueldo; el aprendiz estaba aprendiendo el oficio, no cobraba y vivía en casa del maestro.", "ideas": ["Oficial: cobra sueldo", "Aprendiz: aprende, no cobra, vive con el maestro"], "pagina": "176"}, {"id": "037", "bloque": 4, "enunciado": "¿Qué era la obra maestra?", "respuesta": "El trabajo que tenía que realizar un aspirante a maestro y que examinaban los responsables del oficio.", "ideas": ["Trabajo o examen", "Para llegar a ser maestro"], "pagina": "177"}, {"id": "038", "bloque": 4, "enunciado": "¿Qué era el estatuto gremial?", "respuesta": "El conjunto de normas que aprobaba el gremio para regular el oficio.", "ideas": ["Normas del gremio", "Regulan el oficio"], "pagina": "176"}, {"id": "039", "bloque": 4, "enunciado": "Verdadero o falso (justifica): «Las mujeres formaban parte de los gremios igual que los hombres».", "respuesta": "Falso. Ayudaban en los talleres y en la venta, pero normalmente no eran miembros del gremio ni podían ser maestras.", "ideas": ["Falso", "Ayudaban, pero no eran miembros"], "pagina": "174, 176"}, {"id": "040", "bloque": 4, "enunciado": "¿Qué era el santo patrón de un gremio? Pon un ejemplo.", "respuesta": "El santo bajo cuya protección se ponía cada gremio. Por ejemplo, san Marcos era el patrón de los zapateros.", "ideas": ["Santo protector del gremio", "Ejemplo válido (san Marcos, zapateros)"], "pagina": "176"}, {"id": "041", "bloque": 5, "enunciado": "¿En qué grupo social se apoyó el rey para imponerse a la nobleza a partir del siglo XIII?", "respuesta": "En la burguesía.", "ideas": ["Burguesía"], "pagina": "178"}, {"id": "042", "bloque": 5, "enunciado": "Cita dos formas en que los reyes ampliaron el territorio que controlaban.", "respuesta": "Dos de estas: matrimonios, herencias de vasallos sin herederos, guerras de conquista y compras de tierras.", "ideas": ["Dos de: matrimonios, herencias, guerras, compras"], "pagina": "178"}, {"id": "043", "bloque": 5, "enunciado": "¿Para qué le sirvió al rey recuperar el derecho romano?", "respuesta": "Para gobernar, hacer leyes y administrar justicia sobre todos los habitantes del reino, que pasaban a ser sus súbditos.", "ideas": ["Gobernar / legislar / juzgar", "Sobre todos los habitantes (súbditos)"], "pagina": "178"}, {"id": "044", "bloque": 5, "enunciado": "¿Qué eran los Consejos Reales?", "respuesta": "Órganos formados por personas cercanas al rey que le ayudaban a administrar el reino, como el Consejo de Hacienda o el de Guerra.", "ideas": ["Personas cercanas al rey", "Le ayudan a administrar el reino"], "pagina": "178"}, {"id": "045", "bloque": 5, "enunciado": "¿Qué eran las asambleas legislativas y quiénes participaban en ellas?", "respuesta": "Reuniones del rey con los tres estamentos (nobleza, clero y burguesía) en las que se aprobaban leyes e impuestos y cada estamento presentaba sus reclamaciones.", "ideas": ["Reunión del rey con los tres estamentos", "Aprueban leyes e impuestos"], "pagina": "178"}, {"id": "046", "bloque": 5, "enunciado": "¿Cómo se llamaba la asamblea del reino en Castilla y en Inglaterra?", "respuesta": "En Castilla, Cortes; en Inglaterra, Parlamento.", "ideas": ["Castilla: Cortes", "Inglaterra: Parlamento"], "pagina": "178"}, {"id": "047", "bloque": 5, "enunciado": "¿Por qué la nobleza y el clero solían imponer sus intereses en las asambleas?", "respuesta": "Porque cada estamento tenía un voto: nobleza y clero sumaban dos votos frente a uno de la burguesía.", "ideas": ["Un voto por estamento", "Dos contra uno"], "pagina": "178"}, {"id": "048", "bloque": 5, "enunciado": "¿Qué es la simonía?", "respuesta": "La compra y venta de cargos eclesiásticos.", "ideas": ["Comprar y vender cargos de la Iglesia"], "pagina": "179"}, {"id": "049", "bloque": 5, "enunciado": "¿Qué eran las órdenes mendicantes? Cita una.", "respuesta": "Órdenes religiosas que predicaban la pobreza, vivían de la limosna y fundaron conventos en las ciudades. Por ejemplo, franciscanos o dominicos.", "ideas": ["Predican la pobreza / viven de limosna", "Ejemplo: franciscanos o dominicos"], "pagina": "179"}, {"id": "050", "bloque": 5, "enunciado": "¿Qué fueron las Cruzadas?", "respuesta": "Expediciones militares de los cristianos para conquistar Tierra Santa (Jerusalén) a los musulmanes, entre finales del siglo XI y el siglo XIII.", "ideas": ["Expediciones militares", "Para conquistar Tierra Santa"], "pagina": "179 (el libro fecha la llamada en 1091; fue en 1095)"}, {"id": "051", "bloque": 6, "enunciado": "A partir del siglo XII, ¿de dónde a dónde se trasladó la cultura?", "respuesta": "De los monasterios rurales a las ciudades.", "ideas": ["De los monasterios", "A las ciudades"], "pagina": "180"}, {"id": "052", "bloque": 6, "enunciado": "¿De quién dependían las escuelas catedralicias y cuál era su asignatura principal?", "respuesta": "Dependían del obispo y su asignatura principal era la teología.", "ideas": ["Del obispo", "Teología"], "pagina": "180"}, {"id": "053", "bloque": 6, "enunciado": "¿Quién creaba las escuelas municipales y a quién iban destinadas?", "respuesta": "Las creaba el ayuntamiento y estaban destinadas sobre todo a los hijos de los burgueses.", "ideas": ["El ayuntamiento", "Hijos de burgueses"], "pagina": "180"}, {"id": "054", "bloque": 6, "enunciado": "Cita dos saberes que se enseñaban en las escuelas municipales.", "respuesta": "Dos de estos: lectura, escritura, retórica, contabilidad, derecho o medicina.", "ideas": ["Dos saberes útiles de la lista"], "pagina": "180"}, {"id": "055", "bloque": 6, "enunciado": "¿De qué escuelas surgieron las universidades y por qué?", "respuesta": "De las escuelas catedralicias, porque maestros y estudiantes querían más autonomía frente al obispo y el gobierno municipal.", "ideas": ["De las escuelas catedralicias", "Buscaban autonomía"], "pagina": "180"}, {"id": "056", "bloque": 6, "enunciado": "¿En qué lengua se estudiaba en las universidades y qué ventaja tenía?", "respuesta": "En latín. Permitía estudiar o enseñar en cualquier universidad europea sin conocer el idioma local.", "ideas": ["Latín", "Se podía estudiar en cualquier país"], "pagina": "180"}, {"id": "057", "bloque": 6, "enunciado": "Verdadero o falso (justifica): «Las hijas de la nobleza y de la burguesía podían estudiar en la universidad».", "respuesta": "Falso. Las mujeres estaban excluidas de la universidad; se educaban en las escuelas.", "ideas": ["Falso", "Mujeres excluidas de la universidad"], "pagina": "180"}, {"id": "058", "bloque": 6, "enunciado": "Cita dos universidades medievales importantes con su fecha de creación.", "respuesta": "Dos de estas: Bolonia (1088), Oxford (1096), París (1150) y Salamanca (1218).", "ideas": ["Dos universidades con su fecha correcta"], "pagina": "180"}, {"id": "059", "bloque": 6, "enunciado": "¿Qué invento relacionado con la medida del tiempo se colocaba en las fachadas de los ayuntamientos?", "respuesta": "Los relojes mecánicos.", "ideas": ["Reloj mecánico"], "pagina": "181"}, {"id": "060", "bloque": 6, "enunciado": "Cita dos avances en la navegación de esta época.", "respuesta": "Dos de estos: la brújula náutica, los portulanos o cartas marítimas, el timón y barcos más resistentes y rápidos como la coca.", "ideas": ["Dos de: brújula, portulanos, timón, barcos nuevos"], "pagina": "181"}, {"id": "061", "bloque": 7, "enunciado": "¿Cuándo empezaron los problemas en el campo que llevaron a la crisis?", "respuesta": "A principios del siglo XIV.", "ideas": ["Principios del siglo XIV"], "pagina": "190"}, {"id": "062", "bloque": 7, "enunciado": "Cita dos causas de la crisis agrícola del siglo XIV.", "respuesta": "Dos de estas: las tierras nuevas eran poco productivas, retrocedió la ganadería y hubo años de clima adverso (sequías o lluvias intensas).", "ideas": ["Dos de: tierras poco productivas, menos ganadería, clima adverso"], "pagina": "190"}, {"id": "063", "bloque": 7, "enunciado": "¿Por qué el retroceso de la ganadería perjudicó también a la agricultura?", "respuesta": "Porque la ganadería producía el abono (fertilizante) que se usaba en los campos, además de alimentos.", "ideas": ["Menos ganado = menos abono"], "pagina": "190"}, {"id": "064", "bloque": 7, "enunciado": "¿Qué diferencia hay entre una hambruna y una carestía?", "respuesta": "La hambruna es una escasez generalizada de alimentos; la carestía es la falta de víveres y el precio alto de las cosas de uso común.", "ideas": ["Hambruna: falta general de alimentos", "Carestía: falta y precios altos"], "pagina": "190"}, {"id": "065", "bloque": 7, "enunciado": "¿Qué hambruna afectó a Sevilla a comienzos del siglo XIV?", "respuesta": "La de 1303–1304, que afectó a Sevilla y al País Vasco.", "ideas": ["1303–1304"], "pagina": "190"}, {"id": "066", "bloque": 7, "enunciado": "Además del hambre, ¿qué otro factor empobreció a los campesinos? Cita el conflicto más extenso.", "respuesta": "Las guerras, por las muertes, los saqueos y las tierras devastadas. La más extensa fue la guerra de los Cien Años.", "ideas": ["Las guerras", "Guerra de los Cien Años"], "pagina": "190"}, {"id": "067", "bloque": 7, "enunciado": "¿Cuándo y por dónde llegó la peste negra a Europa?", "respuesta": "A finales de 1347, a los puertos del Mediterráneo, con marineros contagiados que venían en barcos de Crimea.", "ideas": ["1347", "Por puertos del Mediterráneo / en barcos"], "pagina": "191"}, {"id": "068", "bloque": 7, "enunciado": "¿Desde qué colonia comercial se extendió la peste y quién la controlaba?", "respuesta": "Desde Caffa, en Crimea, controlada por los mercaderes genoveses.", "ideas": ["Caffa (Crimea)", "Genoveses"], "pagina": "191"}, {"id": "069", "bloque": 7, "enunciado": "Cita dos factores que ayudaron a que la peste se propagara.", "respuesta": "Dos de estos: la malnutrición y la falta de higiene, el crecimiento caótico y la gran población de las ciudades, y el comercio, que ponía en contacto lugares lejanos.", "ideas": ["Dos de: hambre o falta de higiene, ciudades llenas, comercio"], "pagina": "191"}, {"id": "070", "bloque": 7, "enunciado": "Verdadero o falso (justifica): «La peste negra solo afectó a las ciudades».", "respuesta": "Falso. Fue especialmente virulenta en las ciudades, pero también afectó al campo, que se despobló y redujo la producción agrícola.", "ideas": ["Falso", "También el campo se despobló"], "pagina": "191"}, {"id": "071", "bloque": 8, "enunciado": "¿Por qué gran parte de la población medieval creyó que la peste era un castigo divino?", "respuesta": "Porque no sabían cómo se contagiaba ni cómo combatirla, y pensaron que Dios la enviaba por los pecados de la humanidad.", "ideas": ["No sabían cómo se contagiaba", "Creían que Dios castigaba los pecados"], "pagina": "192 (creencia medieval)"}, {"id": "072", "bloque": 8, "enunciado": "Según los estudios actuales, ¿qué provocaba la peste y cómo se transmitía?", "respuesta": "Una bacteria que se transmitía por la picadura de pulgas de las ratas; en la forma neumónica, también por el aire.", "ideas": ["Una bacteria", "Pulgas de rata (y el aire en la neumónica)"], "pagina": "192 (explicación actual)"}, {"id": "073", "bloque": 8, "enunciado": "¿Qué eran los bubones?", "respuesta": "Ganglios inflamados que aparecían en el cuello, las axilas o las ingles.", "ideas": ["Ganglios inflamados", "En cuello, axilas o ingles"], "pagina": "192"}, {"id": "074", "bloque": 8, "enunciado": "¿Cuál era el tipo de peste más habitual y por qué se llamaba así?", "respuesta": "La peste bubónica, llamada así por los bubones que aparecían en el cuerpo.", "ideas": ["Bubónica", "Por los bubones"], "pagina": "192"}, {"id": "075", "bloque": 8, "enunciado": "¿Qué diferencia a la peste neumónica de la bubónica?", "respuesta": "La neumónica infectaba el aparato respiratorio, provocaba tos y se contagiaba muy fácilmente por el aire; además era siempre mortal.", "ideas": ["Afecta a los pulmones", "Contagio por el aire"], "pagina": "192"}, {"id": "076", "bloque": 8, "enunciado": "¿En qué consistía la cuarentena?", "respuesta": "Los tripulantes de los barcos que llegaban a los puertos, sobre todo de Oriente, no podían bajar del barco durante cuarenta días.", "ideas": ["No desembarcar", "Durante cuarenta días"], "pagina": "192"}, {"id": "077", "bloque": 8, "enunciado": "¿Por qué los médicos medievales se tapaban la boca y la nariz?", "respuesta": "Porque creían que la enfermedad se transmitía por un aire pernicioso que afectaba a las zonas con epidemia.", "ideas": ["Creían que el aire contagiaba"], "pagina": "192 (creencia medieval)"}, {"id": "078", "bloque": 8, "enunciado": "¿Quiénes eran los flagelantes?", "respuesta": "Miembros de una secta religiosa que se azotaban en procesión para obtener el perdón divino; fueron frecuentes durante las epidemias de peste.", "ideas": ["Se azotaban en procesión", "Para obtener el perdón de Dios"], "pagina": "193"}, {"id": "079", "bloque": 8, "enunciado": "Según la crónica de Knighton, ¿qué efecto tuvo la peste en el campo? Cita uno.", "respuesta": "Uno de estos: los precios cayeron, el ganado quedó abandonado y murió, los campos quedaron sin recolectar o los pocos campesinos que quedaban pedían salarios mucho más altos.", "ideas": ["Un efecto correcto del texto"], "pagina": "192"}, {"id": "080", "bloque": 8, "enunciado": "¿Qué obra escribió Boccaccio ambientada en la peste y qué efecto social describe?", "respuesta": "El Decamerón. Describe que la gente se evitaba por miedo y que incluso los familiares se abandonaban y no se cuidaban entre ellos.", "ideas": ["Decamerón", "Abandono por miedo al contagio"], "pagina": "193"}, {"id": "081", "bloque": 9, "enunciado": "¿Qué causó muchas de las revueltas campesinas y urbanas de la Baja Edad Media?", "respuesta": "Las grandes hambrunas y carestías provocadas por la escasez de trigo y otros cereales.", "ideas": ["Hambrunas y carestías", "Escasez de cereales"], "pagina": "194"}, {"id": "082", "bloque": 9, "enunciado": "¿Qué hicieron los señores feudales cuando se redujeron sus rentas tras la peste?", "respuesta": "Aumentaron los impuestos a los campesinos y, en muchos casos, los obligaron a permanecer en sus tierras.", "ideas": ["Subieron los impuestos", "Obligaron a quedarse en la tierra"], "pagina": "194"}, {"id": "083", "bloque": 9, "enunciado": "¿Qué buscaban las revueltas antiseñoriales?", "respuesta": "Abolir las cargas feudales que los señores imponían a los campesinos.", "ideas": ["Acabar con las cargas feudales"], "pagina": "194"}, {"id": "084", "bloque": 9, "enunciado": "¿Cómo eran y cómo terminaron la mayoría de las revueltas campesinas?", "respuesta": "No eran movimientos organizados, sino estallidos de ira, y acabaron con una fuerte represión del ejército real.", "ideas": ["Poco organizadas", "Reprimidas"], "pagina": "194"}, {"id": "085", "bloque": 9, "enunciado": "¿Qué fue la Jacquerie? Indica el país y el año.", "respuesta": "Una revuelta campesina contra la nobleza en Francia, en 1358.", "ideas": ["Revuelta campesina", "Francia, 1358"], "pagina": "194"}, {"id": "086", "bloque": 9, "enunciado": "¿Qué pedían los campesinos en la revuelta de Wat Tyler? Indica el país y el año.", "respuesta": "La abolición de las servidumbres feudales, tras una subida de impuestos del rey. Fue en Inglaterra, en 1381.", "ideas": ["Abolir servidumbres feudales", "Inglaterra, 1381"], "pagina": "194"}, {"id": "087", "bloque": 9, "enunciado": "¿Qué campesinos lograron la abolición de la servidumbre a finales del siglo XV y en qué territorio?", "respuesta": "Los campesinos de remensa, en Cataluña.", "ideas": ["Remensas", "Cataluña"], "pagina": "194"}, {"id": "088", "bloque": 9, "enunciado": "Cita dos causas de las revueltas urbanas.", "respuesta": "Dos de estas: la escasez y subida de precios de los alimentos, el paro por el descenso de la artesanía y el comercio, el hacinamiento y la falta de higiene, y el abandono de las ciudades que facilitó los saqueos.", "ideas": ["Dos causas correctas de la lista"], "pagina": "195"}, {"id": "089", "bloque": 9, "enunciado": "¿Contra quién se dirigían las revueltas urbanas y qué reivindicaban?", "respuesta": "Contra la alta burguesía y los ricos comerciantes que gobernaban la ciudad. Pedían participar en el gobierno y mejoras como subidas de salario o trabajo.", "ideas": ["Contra la alta burguesía", "Participación en el gobierno / mejores salarios"], "pagina": "195"}, {"id": "090", "bloque": 9, "enunciado": "¿Qué ocurrió en 1391 y en qué ciudad empezó?", "respuesta": "Una gran revuelta antijudía, que comenzó en Sevilla y se extendió a otras ciudades.", "ideas": ["Revuelta contra los judíos", "Empezó en Sevilla"], "pagina": "195"}, {"id": "091", "bloque": 10, "enunciado": "¿Qué dos reinos se enfrentaron en la guerra de los Cien Años y entre qué años?", "respuesta": "Francia e Inglaterra, entre 1337 y 1453.", "ideas": ["Francia e Inglaterra", "1337–1453"], "pagina": "196"}, {"id": "092", "bloque": 10, "enunciado": "Cita dos causas de la guerra de los Cien Años.", "respuesta": "Dos de estas: el vasallaje de los reyes ingleses al rey francés por sus territorios en Francia, las pretensiones inglesas a la Corona francesa, la rivalidad por Flandes y los distintos intereses de ambas monarquías.", "ideas": ["Dos causas correctas de la lista"], "pagina": "197"}, {"id": "093", "bloque": 10, "enunciado": "¿Por qué Flandes era importante para Inglaterra?", "respuesta": "Porque era el principal comprador de la lana inglesa.", "ideas": ["Principal comprador de lana inglesa"], "pagina": "197"}, {"id": "094", "bloque": 10, "enunciado": "¿Qué reino ganó la guerra de los Cien Años y qué consiguió?", "respuesta": "Francia, que consolidó su monarquía y se convirtió en la primera potencia europea.", "ideas": ["Francia", "Primera potencia / monarquía consolidada"], "pagina": "196–197"}, {"id": "095", "bloque": 10, "enunciado": "¿Qué guerra civil sufrió Inglaterra tras la guerra de los Cien Años y qué consecuencia tuvo?", "respuesta": "La guerra de las Dos Rosas (1455–1487); después, la monarquía se fortaleció frente a la nobleza.", "ideas": ["Guerra de las Dos Rosas", "Monarquía más fuerte"], "pagina": "197"}, {"id": "096", "bloque": 10, "enunciado": "¿Qué hicieron muchos soldados mercenarios al terminar la guerra?", "respuesta": "Vagaron por campos y ciudades viviendo del saqueo y el pillaje, o se ofrecieron como mercenarios en otros reinos.", "ideas": ["Saqueaban", "O luchaban para otros reinos"], "pagina": "197"}, {"id": "097", "bloque": 10, "enunciado": "¿Qué ciudad conquistó el Imperio otomano en 1453?", "respuesta": "Constantinopla, capital del Imperio bizantino.", "ideas": ["Constantinopla"], "pagina": "196"}, {"id": "098", "bloque": 10, "enunciado": "¿Cómo cambió la figura del intelectual al final de la Edad Media?", "respuesta": "Dejó de ser solo un clérigo con conocimientos generales y pasó a ser también un laico especializado en una materia concreta.", "ideas": ["Laico", "Especializado en una materia"], "pagina": "196"}, {"id": "099", "bloque": 10, "enunciado": "¿Por qué fue tan importante la imprenta de Gutenberg (hacia 1450)?", "respuesta": "Porque permitía hacer muchas copias de un libro en poco tiempo, lo que facilitó la difusión de la cultura.", "ideas": ["Muchas copias rápido", "Difusión de la cultura"], "pagina": "196"}, {"id": "100", "bloque": 10, "enunciado": "Verdadero o falso (justifica): «Al terminar la guerra de los Cien Años, la nobleza salió reforzada frente al rey».", "respuesta": "Falso. El final del conflicto favoreció la consolidación del poder del rey frente a la nobleza feudal.", "ideas": ["Falso", "Se reforzó el rey"], "pagina": "196"}]};
+const BLOQUES = [{"n": 1, "ap": "1", "pg": "170–171", "t": "Los cambios del siglo XI", "q": "¿Cómo puede un arado cambiar la historia de Europa?", "ideas": ["Desde el siglo XI hay más paz y estabilidad política: el campo puede crecer.", "Se amplía el espacio cultivado: roturación de bosques y desecación de pantanos y marismas.", "Aumenta el rendimiento con nuevos métodos (abono, regadío, rotación trienal) e innovaciones técnicas (arado con ruedas y vertedera, animales de tiro, molinos, herramientas de hierro).", "Más alimentos y mejor alimentación: la población pasa de 40 a casi 75 millones (siglos XI–XIII).", "Hay más campesinos que tierras: muchos emigran a las ciudades."], "con": ["Roturación", "Rotación trienal", "Barbecho", "Arado de vertedera", "Rendimiento agrícola"], "rel": ["chain", "La población es causa y consecuencia", ["Mejoras agrícolas", "Más alimentos", "Más población", "Más tierras cultivadas"]], "ap_": ["Las dos vías para producir más: más tierra y más rendimiento", "Cómo funciona la rotación trienal (tres partes y barbecho)", "Las cifras del crecimiento de la población", "Por qué la población es a la vez causa y consecuencia"]}, {"n": 2, "ap": "2", "pg": "172–173", "t": "El resurgir de las ciudades", "q": "¿Por qué se decía que «el aire de la ciudad te hace libre»?", "ideas": ["Los campesinos venden sus excedentes en mercados junto a castillos y monasterios; allí se instalan artesanos y mercaderes: nacen los burgos y los burgueses.", "Los burgos crecen cerca de puentes, rutas comerciales, el Camino de Santiago o puertos.", "El rey concede a muchas ciudades una carta de privilegios o fuero: autogobierno, abrir negocios, viajar, heredar. A cambio, la burguesía le paga impuestos.", "Gobierno municipal: primero la comuna o asamblea de vecinos; después el concejo, con concejales y alcalde, en manos del patriciado urbano.", "La ciudad medieval: pequeña, sin planificar, amurallada, con barrios por oficios, judería y suburbios."], "con": ["Burgo", "Burgués", "Fuero o carta puebla", "Concejo", "Patriciado urbano"], "rel": ["chain", "Del mercado a la ciudad libre", ["Excedentes agrícolas", "Mercados", "Burgos", "Fuero del rey"]], "ap_": ["Cómo y dónde surgían los burgos", "Qué derechos daba un fuero y qué pedía el rey a cambio", "Cómo evolucionó el gobierno municipal", "Cinco rasgos de la ciudad medieval"]}, {"n": 3, "ap": "3", "pg": "174–175", "t": "La ciudad como centro económico", "q": "¿Quién podía hacerse rico sin tener tierras?", "ideas": ["La burguesía vive de la artesanía, el comercio o las finanzas; es libre y su riqueza es el dinero, no la tierra.", "Sociedad urbana: alta burguesía (con nobles y alto clero forma el patriciado), pequeña burguesía (artesanos y pequeños comerciantes) y el resto de la población.", "Los artesanos trabajan en talleres y se agrupan por calles en gremios.", "El comercio se hace en lonjas, mercados semanales y ferias, por tres grandes rutas: norte de Europa (la Hansa), Mediterráneo y terrestre. Grandes centros: Flandes y el norte de Italia.", "Nuevas técnicas: uso de la moneda, letras de cambio y sociedades mercantiles."], "con": ["Burguesía", "Lonja", "Feria", "Hansa", "Letra de cambio", "Sociedad mercantil"], "rel": ["chain", "¿Por qué crece el comercio?", ["Rutas seguras y barcos mejores", "Nuevas técnicas comerciales", "Más comercio", "Burguesía más rica"]], "ap_": ["Los grupos de la sociedad urbana", "La base de la riqueza burguesa", "Las tres rutas y los dos grandes centros", "Las tres nuevas técnicas comerciales", "La situación de la mujer en la ciudad"]}, {"n": 4, "ap": "4", "pg": "176–177", "t": "Los gremios", "q": "¿Por qué muchas ciudades tienen calles llamadas Zapateros, Herreros o Plateros?", "ideas": ["El gremio es una corporación local de artesanos del mismo oficio o de oficios relacionados.", "Surgen en los siglos XII y XIII para ayudarse y defender sus intereses: tienen un fondo común y un estatuto que regula el oficio.", "En el taller hay tres categorías: maestro (dueño del taller), oficiales (a sueldo) y aprendices (no cobran y viven en casa del maestro).", "Para ser maestro había que superar un examen: la obra maestra.", "Cada gremio tiene un santo patrón. Las mujeres ayudaban en el taller, pero casi nunca eran miembros. En la Baja Edad Media los gremios se cierran."], "con": ["Gremio", "Maestro", "Oficial", "Aprendiz", "Obra maestra", "Estatuto gremial"], "rel": ["chain", "El ascenso en el oficio", ["Aprendiz", "Oficial", "Obra maestra", "Maestro"]], "ap_": ["Qué era un gremio y para qué servía", "Las tres categorías y qué hacía cada una", "Cómo se llegaba a maestro", "El papel de la mujer", "Un ejemplo de norma de un estatuto"]}, {"n": 5, "ap": "5", "pg": "178–179", "t": "Hacia el fin del feudalismo", "q": "¿Cómo pudo un rey imponerse a nobles que tenían sus propios ejércitos?", "ideas": ["Desde el siglo XIII el rey se apoya en la burguesía: le da fueros y recibe impuestos para luchar contra la nobleza.", "Amplía su territorio con matrimonios, herencias, guerras y compras, y usa el derecho romano para gobernar a todos como súbditos.", "Nuevas instituciones: Consejos Reales y Asambleas legislativas (Cortes, Parlamento, Estados Generales, Dieta), con un voto por estamento.", "La Iglesia mantiene su poder; hay simonía y nepotismo. Reacción: órdenes mendicantes; contra las herejías, la Inquisición (1231).", "Cruzadas (1096–1270): expediciones militares para conquistar Tierra Santa."], "con": ["Consejo Real", "Cortes", "Estamento", "Simonía", "Órdenes mendicantes", "Herejía", "Cruzada"], "rel": ["chain", "La alianza que fortalece al rey", ["Fueros para la ciudad", "Impuestos de la burguesía", "Ejército del rey", "Rey sobre la nobleza"]], "ap_": ["Las tres causas del aumento del poder del rey", "Las dos nuevas instituciones y su función", "El nombre de la asamblea en cada reino", "Cómo mantuvo la Iglesia su poder y qué reacción hubo", "Qué fueron las cruzadas"]}, {"n": 6, "ap": "6", "pg": "180–181", "t": "La ciudad como centro cultural", "q": "¿Dónde estudiaba un universitario medieval y en qué idioma?", "ideas": ["Desde el siglo XII la cultura pasa de los monasterios rurales a las ciudades, aunque la mayoría sigue siendo analfabeta.", "Escuelas catedralicias y escuelas municipales (ver comparación).", "Las universidades nacen de las escuelas catedralicias para tener más autonomía, con protección del papa o del rey. Estudiantes varones, sobre todo religiosos, que estudiaban en latín; las mujeres quedan excluidas.", "Universidades destacadas: Bolonia (1088), Oxford (1096), París (1150) y Salamanca (1218).", "Avances: relojes mecánicos, números árabes y el cero, brújula, portulanos, timón, pólvora y papel."], "con": ["Escuela catedralicia", "Escuela municipal", "Universidad", "Artes liberales", "Portulano"], "rel": ["cmp", "Dos tipos de escuelas urbanas", ["Catedralicia", "Municipal"], [["Depende de", "El obispo", "El ayuntamiento"], ["Alumnos", "Sobre todo futuros clérigos", "Hijos de burgueses"], ["Enseña", "Teología y artes liberales", "Saberes útiles: leer, escribir, contabilidad, derecho"]]], "ap_": ["Las diferencias entre los dos tipos de escuela", "Origen y rasgos de las universidades", "Cuatro universidades con su fecha", "Un avance de cada campo: astronomía, matemáticas, navegación y tecnología"]}, {"n": 7, "ap": "11", "pg": "190–191", "t": "Crisis agrícola y demográfica", "q": "Si Europa había crecido tanto, ¿por qué empezó a pasar hambre?", "ideas": ["A principios del siglo XIV empiezan los problemas en el campo y Europa entra en crisis.", "Causas: las tierras nuevas producen poco, retrocede la ganadería (menos abono) y hay años de sequías o lluvias intensas.", "Falta el cereal, alimento básico: hambrunas y carestías. En la Península, las de 1303–1304 (Sevilla y País Vasco), 1311 y 1333.", "La peste negra llega a finales de 1347 desde Caffa (Crimea) en barcos genoveses.", "Se extiende por la malnutrición y la falta de higiene, las ciudades abarrotadas y el comercio. Mortalidad enorme en ciudades y campo."], "con": ["Crisis", "Hambruna", "Carestía", "Peste negra", "Epidemia"], "rel": ["chain", "Una cadena de desgracias", ["Clima adverso", "Malas cosechas", "Hambre", "Población débil ante la peste"]], "ap_": ["Las tres causas de la crisis agrícola", "La diferencia entre hambruna y carestía", "Cómo llegó la peste y por qué se extendió tan rápido", "Sus consecuencias en la ciudad y en el campo"]}, {"n": 8, "ap": "12", "pg": "192–193", "t": "La peste negra, ¿un castigo divino?", "q": "¿Castigo de Dios o picadura de pulga?", "ideas": ["Nadie sabía cómo se contagiaba: mucha gente creyó que era un castigo de Dios por los pecados.", "Hoy sabemos que la causaba una bacteria transmitida por las pulgas de las ratas y, en algunos casos, por el aire.", "Tres tipos: bubónica (bubones en cuello, axilas o ingles), septicémica (en la sangre) y neumónica (en los pulmones, contagio por el aire). Las dos últimas, siempre mortales.", "Prevención: cuarentena de 40 días para los barcos, aislar a los enfermos, quemar cadáveres y pertenencias.", "Efectos: campos sin cosechar y ganado abandonado; la muerte llena el arte (danzas de la muerte) y la literatura (Decamerón)."], "con": ["Bubón", "Cuarentena", "Flagelantes", "Danza de la muerte"], "rel": ["cmp", "Creencia medieval y explicación actual", ["Entonces se creía", "Hoy sabemos"], [["Origen", "Castigo divino por los pecados", "Una bacteria"], ["Contagio", "Aire corrupto que afectaba a las zonas con epidemia", "Pulgas de rata y, en la neumónica, el aire"], ["Remedio", "Rezar, procesiones, flagelarse", "Aislar enfermos (y hoy, antibióticos)"]]], "ap_": ["Una tabla: lo que se creía y lo que sabemos hoy", "Los tres tipos de peste", "Las medidas de prevención", "Los efectos en el campo y en la cultura"]}, {"n": 9, "ap": "13", "pg": "194–195", "t": "Conflictos sociales y políticos", "q": "¿Qué hace un pueblo hambriento cuando además le suben los impuestos?", "ideas": ["Las hambrunas y carestías provocan revueltas en el campo y en la ciudad.", "En el campo, los señores pierden rentas, suben los impuestos y atan a los campesinos a la tierra: estallan revueltas antiseñoriales, poco organizadas y reprimidas.", "Ejemplos: la Jacquerie (Francia, 1358), Wat Tyler (Inglaterra, 1381), remensas (Cataluña) e irmandiños (Galicia). Solo los remensas lograron abolir la servidumbre (finales del siglo XV).", "En la ciudad: escasez, paro y hacinamiento. Las clases populares se rebelan contra la alta burguesía; piden participar en el gobierno y mejores salarios.", "La ira se dirige contra los judíos: revuelta antijudía de 1391, iniciada en Sevilla."], "con": ["Revuelta antiseñorial", "Jacquerie", "Remensas", "Hacinamiento", "Minoría perseguida"], "rel": ["cmp", "Dos tipos de revuelta", ["Campesinas", "Urbanas"], [["Contra quién", "Señores feudales", "Alta burguesía y ricos comerciantes"], ["Qué piden", "Abolir las cargas feudales", "Participar en el gobierno y mejores salarios"], ["Resultado", "Casi todas reprimidas", "Casi todas reprimidas"]]], "ap_": ["Las causas de las revueltas en el campo y en la ciudad", "Tres ejemplos con lugar y fecha", "Contra quién iban y qué pedían", "La persecución de los judíos"]}, {"n": 10, "ap": "14", "pg": "196–197", "t": "El fin de la Europa medieval", "q": "¿Puede una guerra durar más de cien años?", "ideas": ["Los reyes amplían fronteras y estallan guerras entre monarquías en los siglos XIV y XV.", "Guerra de los Cien Años (1337–1453) entre Francia e Inglaterra. Causas: los territorios ingleses en Francia, las pretensiones inglesas a la corona francesa y la rivalidad por Flandes y la lana.", "Consecuencias: Francia gana y se convierte en la primera potencia; Inglaterra solo conserva Calais y sufre la guerra de las Dos Rosas. Ambas monarquías se refuerzan frente a la nobleza.", "Otros cambios: los otomanos toman Constantinopla (1453).", "La cultura sale del ámbito religioso: universidades renovadas, ciencias experimentales, anatomía y la imprenta de Gutenberg (hacia 1450)."], "con": ["Guerra de los Cien Años", "Mercenario", "Imperio otomano", "Imprenta"], "rel": ["chain", "Del conflicto a reyes más fuertes", ["Rivalidad Francia–Inglaterra", "Guerra de los Cien Años", "Nobleza debilitada", "Monarquía reforzada"]], "ap_": ["Bandos, fechas, causas y consecuencias de la guerra de los Cien Años", "La caída de Constantinopla", "Cómo cambia la cultura al final de la Edad Media", "Por qué la imprenta fue tan importante"]}];
+// ===================== CONFIGURACIÓN =====================
+const firebaseConfig = {
+  apiKey: "AIzaSyA8Dr1k7TzEram4OlqO1oYNqu2C_5eZq-0",
+  authDomain: "duelos-historia2eso.firebaseapp.com",
+  databaseURL: "https://duelos-historia2eso-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "duelos-historia2eso",
+  storageBucket: "duelos-historia2eso.firebasestorage.app",
+  messagingSenderId: "527185660099",
+  appId: "1:527185660099:web:fa5be5fa2d89d06175ba76"
+};
+const PROFESOR = "jorge.lanchas@triana.salesianos.edu";
+const DOMINIO = "@triana.salesianos.edu";
+const ROOT = "duelosT6";
+const CLASES = ["2ºA", "2ºB", "2ºC"];
+const CLASSROOM_SCOPES = [
+  'https://www.googleapis.com/auth/classroom.courses.readonly',
+  'https://www.googleapis.com/auth/classroom.rosters.readonly',
+  'https://www.googleapis.com/auth/classroom.profile.emails'
+];
+const DEMO = new URLSearchParams(location.search).has('demo');
+const PREG = BANCO.preguntas;
+const QMAP = Object.fromEntries(PREG.map(q => [q.id, q]));
+const CONFIG_DEFECTO = { jornadaActiva: 1, numJornadas: 3 };
+const TODOS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+
+// ===================== UTILIDADES =====================
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const keyOf = email => String(email).toLowerCase().trim().replace(/\./g, ',');
+const pairKey = (a, b) => [a, b].sort().join('|');
+const clone = v => v == null ? null : JSON.parse(JSON.stringify(v));
+const vals = o => Object.values(o || {});
+function corto(n) { const [ap, no] = String(n || '').split(',').map(t => (t || '').trim()); return no ? `${no.split(' ')[0]} ${ap.split(' ')[0]}` : ap; }
+function setStatus(t) { document.getElementById('status').textContent = t; }
+function toast(t) { setStatus(t); }
+
+// ===================== ALMACÉN (Firebase o demo local) =====================
+function FireStore(db) {
+  const r = p => db.ref(ROOT + (p ? '/' + p : ''));
+  return {
+    on(p, cb) { const ref = r(p); const h = s => cb(s.val()); ref.on('value', h, e => { console.error(p, e); setStatus('⚠️ Sin permiso para leer ' + p); }); return () => ref.off('value', h); },
+    get: async p => (await r(p).once('value')).val(),
+    set: (p, v) => r(p).set(v),
+    update: o => r('').update(o),
+    push: async (p, v) => (await r(p).push(v)).key,
+    tx: async (p, fn) => { const res = await r(p).transaction(c => fn(c)); return { committed: res.committed, value: res.snapshot.val() }; }
+  };
+}
+function LocalStore() {
+  const K = 'duelosAulaDemo'; let tree = JSON.parse(localStorage.getItem(K) || '{}'); const subs = [];
+  const bc = 'BroadcastChannel' in window ? new BroadcastChannel('duelosAula') : null;
+  const load = () => { tree = JSON.parse(localStorage.getItem(K) || '{}'); };
+  const parts = p => String(p || '').split('/').filter(Boolean);
+  const getAt = p => { let o = tree; for (const k of parts(p)) { if (o == null || typeof o !== 'object') return null; o = o[k]; } return o === undefined ? null : o; };
+  const prune = o => { if (o && typeof o === 'object') { for (const k of Object.keys(o)) { o[k] = prune(o[k]); if (o[k] === null || (typeof o[k] === 'object' && !Object.keys(o[k]).length)) delete o[k]; } } return o; };
+  const setAt = (p, v) => { const ks = parts(p); if (!ks.length) { tree = clone(v) || {}; return; } let o = tree; for (let i = 0; i < ks.length - 1; i++) { if (typeof o[ks[i]] !== 'object' || o[ks[i]] === null) o[ks[i]] = {}; o = o[ks[i]]; } if (v == null) delete o[ks.at(-1)]; else o[ks.at(-1)] = clone(v); };
+  const fire = () => subs.forEach(s => s.cb(clone(getAt(s.p))));
+  const commit = () => { prune(tree); localStorage.setItem(K, JSON.stringify(tree)); bc && bc.postMessage(1); fire(); };
+  if (bc) bc.onmessage = () => { load(); fire(); };
+  window.addEventListener('storage', e => { if (e.key === K) { load(); fire(); } });
+  return {
+    on(p, cb) { const s = { p, cb }; subs.push(s); setTimeout(() => cb(clone(getAt(p)))); return () => { const i = subs.indexOf(s); if (i >= 0) subs.splice(i, 1); }; },
+    get: async p => { load(); return clone(getAt(p)); },
+    set: async (p, v) => { load(); setAt(p, v); commit(); },
+    update: async o => { load(); for (const k in o) setAt(k, o[k]); commit(); },
+    push: async (p, v) => { load(); const id = 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); setAt(p + '/' + id, v); commit(); return id; },
+    tx: async (p, fn) => { load(); const cur = clone(getAt(p)); const nv = fn(cur); if (nv === undefined) return { committed: false, value: cur }; setAt(p, nv); commit(); return { committed: true, value: clone(getAt(p)) }; },
+    reset() { localStorage.removeItem(K); load(); fire(); }
+  };
+}
+
+// ===================== ESTADO =====================
+const S = {
+  user: null,          // {email, key, nombre, clase, profe}
+  clase: CLASES[0],    // clase que se está viendo
+  vista: 'inicio',
+  alumnos: {}, config: CONFIG_DEFECTO,
+  apuntes: {}, notas: {}, asistencia: {}, duelos: {}, incidencias: {},
+  bloqueMat: 0, bloquePreg: 1, verResp: {}, tanda: null,
+  cursos: null, mapa: {}, preview: null, cargando: false,
+  error: ''
+};
+let store = null, subsClase = [], classroomToken = null;
+
+// ===================== ARRANQUE =====================
+function arrancar() {
+  if (DEMO) { store = LocalStore(); setStatus('🧪 Modo demo: los datos solo se guardan en este navegador'); escuchaGlobal(); render(); return; }
+  try { firebase.initializeApp(firebaseConfig); } catch (e) { S.error = 'No se pudo iniciar Firebase'; render(); return; }
+  store = FireStore(firebase.database());
+  firebase.auth().onAuthStateChanged(async u => {
+    if (!u || u.isAnonymous) { S.user = null; render(); return; }
+    const email = (u.email || '').toLowerCase();
+    if (email === PROFESOR) { S.user = { email, key: keyOf(email), nombre: 'Profesor', profe: true }; escuchaGlobal(); render(); return; }
+    if (!email.endsWith(DOMINIO)) { S.error = 'Entra con tu cuenta del colegio (' + DOMINIO + ').'; await firebase.auth().signOut(); render(); return; }
+    S.user = { email, key: keyOf(email), nombre: u.displayName || email, profe: false };
+    escuchaGlobal(); render();
+  });
+}
+let escuchando = false;
+function escuchaGlobal() {
+  if (escuchando) { escuchaClase(); return; } escuchando = true;
+  store.on('config', v => { S.config = normConfig(v); render(); });
+  store.on('alumnos', v => {
+    S.alumnos = v || {};
+    if (S.user && !S.user.profe) {
+      const c = CLASES.find(c => S.alumnos[c] && S.alumnos[c][S.user.key]);
+      if (c) { S.user.clase = c; S.user.nombre = S.alumnos[c][S.user.key].nombre; if (S.clase !== c) { S.clase = c; escuchaClase(); } }
+      else S.user.clase = null;
+    }
+    render();
+  });
+  escuchaClase();
+}
+function escuchaClase() {
+  subsClase.forEach(f => f()); subsClase = [];
+  const c = S.clase; S.apuntes = {}; S.duelos = {}; S.asistencia = {}; S.incidencias = {}; S.notas = {};
+  subsClase.push(store.on('apuntes/' + c, v => { S.apuntes = v || {}; render(); }));
+  subsClase.push(store.on('duelos/' + c, v => { S.duelos = v || {}; render(); }));
+  subsClase.push(store.on('asistencia/' + c, v => { S.asistencia = v || {}; render(); }));
+  if (S.user && S.user.profe) {
+    subsClase.push(store.on('incidencias/' + c, v => { S.incidencias = v || {}; render(); }));
+    subsClase.push(store.on('notas/' + c, v => { S.notas = v || {}; render(); }));
+  } else if (S.user) {
+    subsClase.push(store.on('notas/' + c + '/' + S.user.key, v => { S.notas = { [S.user.key]: v || {} }; render(); }));
+  }
+}
+async function entrarGoogle() {
+  S.error = '';
+  const p = new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account', hd: 'triana.salesianos.edu' });
+  try { await firebase.auth().signInWithPopup(p); } catch (e) { S.error = e.code === 'auth/popup-closed-by-user' ? 'Se cerró la ventana de Google.' : 'No se pudo iniciar sesión: ' + e.message; render(); }
+}
+function salir() { if (DEMO) { S.user = null; render(); return; } firebase.auth().signOut(); }
+
+function normConfig(v) {
+  if (!v) return clone(CONFIG_DEFECTO);
+  return { jornadaActiva: Number(v.jornadaActiva) || 1, numJornadas: Number(v.numJornadas) || 3 };
+}
+// ===================== DATOS DERIVADOS =====================
+const alumnosDe = c => Object.entries(S.alumnos[c] || {}).map(([key, a]) => ({ key, ...a })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+const nombreDe = k => (S.alumnos[S.clase] && S.alumnos[S.clase][k] ? S.alumnos[S.clase][k].nombre : k);
+const estadoApunte = (k, b) => ((S.apuntes[k] || {})[b] || {}).estado || 'pendiente';
+const validados = k => [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter(b => estadoApunte(k, b) === 'validado');
+const jornadaActiva = () => String(S.config.jornadaActiva || 1);
+const bloquesEnJuego = () => TODOS;
+const faltaBloques = k => bloquesEnJuego().filter(b => estadoApunte(k, b) !== 'validado');
+function faltas(k) { return Object.values(S.asistencia || {}).filter(j => j && j[k] === 'ausente').length; }
+const enPrueba = k => faltas(k) >= 2;
+const ACTIVOS = ['invitado', 'ppt', 'jugando', 'finalizado', 'revision'];
+function dueloActivoDe(k) { return Object.entries(S.duelos).map(([id, d]) => ({ id, ...d })).find(d => (d.a === k || d.b === k) && ACTIVOS.includes(d.estado)); }
+function clasificacion(c) {
+  const al = alumnosDe(c); const ds = Object.entries(S.duelos).map(([id, d]) => ({ id, ...d }));
+  return al.map(x => {
+    let V = 0, D = 0, disp = 0, aciertos = 0, intentos = 0; const jugados = [], pendientes = [];
+    al.forEach(y => {
+      if (y.key === x.key) return;
+      const d = S.duelos[pairKey(x.key, y.key)];
+      if (d && d.estado === 'confirmado') { disp++; const g = d.resultado.ganador === x.key; g ? V++ : D++; jugados.push({ rival: y, d, gane: g }); }
+      else if (!enPrueba(x.key) && !enPrueba(y.key)) { disp++; pendientes.push({ rival: y, d }); }
+    });
+    ds.filter(d => d.a === x.key || d.b === x.key).forEach(d => vals(d.hist).forEach(h => {
+      if (h.anulada) return; const resp = h.preguntador === d.a ? d.b : d.a;
+      if (resp === x.key) { intentos++; if (h.caso === 'resp') aciertos++; }
+      if (h.preguntador === x.key && h.caso !== 'resp') { intentos++; if (h.caso === 'preg') aciertos++; }
+    }));
+    const pts = 3 * V + D, max = 3 * disp;
+    return { ...x, V, D, pts, max, disp, pct: max ? Math.round(pts / max * 100) : 0, jugados, pendientes, faltas: faltas(x.key), prueba: enPrueba(x.key), aciertos, intentos, val: validados(x.key).length };
+  }).sort((a, b) => b.pct - a.pct || b.pts - a.pts || a.nombre.localeCompare(b.nombre, 'es'));
+}
+
+// ===================== DUELOS: ACCIONES =====================
+async function retar(rivalKey) {
+  const me = S.user.key, id = pairKey(me, rivalKey);
+  if (dueloActivoDe(me)) return toast('Ya tienes un duelo en marcha.');
+  if (faltaBloques(me).length || faltaBloques(rivalKey).length) return toast('Faltan bloques por validar.');
+  const r = await store.tx(`duelos/${S.clase}/${id}`, cur => {
+    if (cur && cur.estado && cur.estado !== 'cancelado') return undefined; // ya existe: nunca dos duelos por pareja
+    return { a: me, b: rivalKey, creador: me, estado: 'invitado', jornada: jornadaActiva(), bloques: bloquesEnJuego(), ts: Date.now() };
+  });
+  if (!r.committed) toast('Ese enfrentamiento ya existe.'); else { S.vista = 'duelo'; render(); }
+}
+const dref = d => `duelos/${S.clase}/${d.id}`;
+async function aceptar(d) { await store.tx(dref(d), c => c && c.estado === 'invitado' ? { ...c, estado: 'ppt' } : undefined); }
+async function cancelar(d) {
+  if (!confirm('¿Cancelar este duelo? Volverá a quedar pendiente.')) return;
+  await store.tx(dref(d), c => c && ['invitado', 'ppt'].includes(c.estado) ? null : undefined);
+}
+async function elegirInicio(d, quien) {
+  const me = S.user.key;
+  await store.tx(dref(d), c => {
+    if (!c || c.estado !== 'ppt') return undefined;
+    c.ppt = c.ppt || {}; c.ppt[me] = quien;
+    if (c.ppt[c.a] && c.ppt[c.b]) {
+      if (c.ppt[c.a] === c.ppt[c.b]) { c.estado = 'jugando'; c.preguntador = c.ppt[c.a]; c.marcador = { [c.a]: 0, [c.b]: 0 }; c.ronda = { n: 1, fase: 'elegir', intento: 1 }; delete c.ppt; }
+      else { c.pptError = true; delete c.ppt; }
+    } else c.pptError = false;
+    return c;
+  });
+}
+async function elegirPregunta(d, qid) {
+  await store.tx(dref(d), c => {
+    if (!c || c.estado !== 'jugando' || c.ronda.fase !== 'elegir' || c.preguntador !== S.user.key) return undefined;
+    if ((c.usadas || {})[qid]) return undefined;
+    c.ronda = { n: c.ronda.n, fase: 'responder', qid, intento: 1 }; return c;
+  });
+}
+async function respondio(d, como) {
+  await store.tx(dref(d), c => (c && c.estado === 'jugando' && c.ronda.fase === 'responder' && c.preguntador !== S.user.key) ? (c.ronda.respondio = como, c) : undefined);
+}
+async function revelar(d) {
+  await store.tx(dref(d), c => (c && c.estado === 'jugando' && c.ronda.fase === 'responder' && c.ronda.respondio && c.preguntador === S.user.key) ? (c.ronda.fase = 'revelado', c) : undefined);
+}
+async function votar(d, caso) {
+  const me = S.user.key; let incid = null;
+  await store.tx(dref(d), c => {
+    if (!c || c.estado !== 'jugando' || c.ronda.fase !== 'revelado') return undefined;
+    c.ronda.votos = c.ronda.votos || {}; c.ronda.votos[me] = caso; incid = null;
+    const va = c.ronda.votos[c.a], vb = c.ronda.votos[c.b];
+    if (!va || !vb) return c;
+    const preg = c.preguntador, resp = preg === c.a ? c.b : c.a;
+    c.usadas = c.usadas || {}; c.hist = c.hist || {};
+    if (va === vb) {
+      const gana = va === 'preg' ? preg : resp;
+      c.marcador[gana] = (c.marcador[gana] || 0) + 1; c.usadas[c.ronda.qid] = true;
+      c.hist['r' + c.ronda.n] = { n: c.ronda.n, qid: c.ronda.qid, preguntador: preg, caso: va, gana };
+      if (c.marcador[gana] >= 3) { c.estado = 'finalizado'; c.ganador = gana; delete c.ronda; return c; }
+    } else if ((c.ronda.intento || 1) === 1) {
+      c.ronda.intento = 2; c.ronda.votos = {}; c.ronda.aviso = true; return c;
+    } else {
+      c.usadas[c.ronda.qid] = true;
+      c.hist['r' + c.ronda.n] = { n: c.ronda.n, qid: c.ronda.qid, preguntador: preg, anulada: true, votos: { ...c.ronda.votos } };
+      incid = { tipo: 'pregunta', duelo: d.id, qid: c.ronda.qid, votos: { ...c.ronda.votos }, ts: Date.now() };
+    }
+    c.preguntador = resp; c.ronda = { n: c.ronda.n + 1, fase: 'elegir', intento: 1 };
+    return c;
+  });
+  if (incid) await store.set(`incidencias/${S.clase}/${d.id}_${incid.qid}`, { ...incid, estado: 'abierta' });
+}
+async function confirmar(d) {
+  const me = S.user.key;
+  await store.tx(dref(d), c => {
+    if (!c || c.estado !== 'finalizado') return undefined;
+    c.conf = c.conf || {}; c.conf[me] = true;
+    if (c.conf[c.a] && c.conf[c.b]) { const per = c.ganador === c.a ? c.b : c.a; c.estado = 'confirmado'; c.resultado = { ganador: c.ganador, perdedor: per, marcador: `3–${c.marcador[per]}`, ts: Date.now() }; }
+    return c;
+  });
+}
+async function pedirRevision(d) {
+  const motivo = prompt('Explica brevemente el desacuerdo para el profesor:') || '';
+  await store.tx(dref(d), c => c && c.estado === 'finalizado' ? (c.estado = 'revision', c) : undefined);
+  await store.set(`incidencias/${S.clase}/${d.id}_final`, { tipo: 'resultado', duelo: d.id, motivo, por: S.user.key, estado: 'abierta', ts: Date.now() });
+}
+
+// ===================== PROFESOR: ACCIONES =====================
+async function setApunte(c, k, b, estado, nota) {
+  const o = {}; o[`apuntes/${c}/${k}/${b}`] = { estado, ts: Date.now() };
+  o[`notas/${c}/${k}/${b}`] = nota ? nota : null; await store.update(o);
+}
+async function solicitarRevision(b) {
+  const c = S.user.clase, k = S.user.key;
+  await store.tx(`apuntes/${c}/${k}/${b}`, cur => ({ ...(cur || { estado: 'pendiente' }), solicitado: true, ts: Date.now() }));
+  toast('Revisión solicitada para el bloque ' + b);
+}
+async function marcarAsistencia(j, k, v) { await store.set(`asistencia/${S.clase}/${j}/${k}`, v || null); }
+async function resolverIncidencia(id) { await store.set(`incidencias/${S.clase}/${id}/estado`, 'resuelta'); }
+async function validarResultado(dId) {
+  await store.tx(`duelos/${S.clase}/${dId}`, c => { if (!c || c.estado !== 'revision') return undefined; const per = c.ganador === c.a ? c.b : c.a; c.estado = 'confirmado'; c.resultado = { ganador: c.ganador, perdedor: per, marcador: `3–${c.marcador[per]}`, ts: Date.now(), porProfesor: true }; return c; });
+}
+async function anularDuelo(dId) { if (!confirm('¿Anular el duelo? Volverá a quedar pendiente para esa pareja.')) return; await store.set(`duelos/${S.clase}/${dId}`, null); }
+async function guardarConfig(cfg) { await store.set('config', cfg); }
+
+// ===================== CLASSROOM =====================
+async function pedirTokenClassroom() {
+  const p = new firebase.auth.GoogleAuthProvider(); CLASSROOM_SCOPES.forEach(s => p.addScope(s)); p.setCustomParameters({ prompt: 'consent', login_hint: PROFESOR });
+  const res = await firebase.auth().signInWithPopup(p);
+  if (((res.user && res.user.email) || '').toLowerCase() !== PROFESOR) throw new Error('Cuenta no autorizada');
+  classroomToken = res.credential && res.credential.accessToken; if (!classroomToken) throw new Error('Google no dio permiso para Classroom');
+}
+async function cget(path) { const r = await fetch('https://classroom.googleapis.com/v1/' + path, { headers: { Authorization: 'Bearer ' + classroomToken } }); if (r.status === 401) { classroomToken = null; throw new Error('Sesión de Classroom caducada'); } if (!r.ok) throw new Error('Classroom ' + r.status); return r.json(); }
+async function cgetAll(path, campo) { let out = [], t = ''; do { const j = await cget(path + (path.includes('?') ? '&' : '?') + 'pageSize=100' + (t ? '&pageToken=' + encodeURIComponent(t) : '')); out = out.concat(j[campo] || []); t = j.nextPageToken || ''; } while (t); return out; }
+function adivinar(cursos, clase) { const l = clase.slice(-1); const n = t => (t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase(); const re = new RegExp('(^|[^A-Z])' + l + '([^A-Z]|$)'); const cand = cursos.filter(c => { const t = n(c.name + ' ' + c.section); return /2/.test(t) && re.test(t.replace(/\bE\b/g, ' ')); }); const g = cand.find(c => /GEOGRAF|HISTORIA|GEH|GH/.test(n(c.name + ' ' + c.section))); return (g || cand[0] || {}).id || ''; }
+async function conectarClassroom() {
+  S.cargando = true; render();
+  try { if (!classroomToken) await pedirTokenClassroom(); const cs = await cgetAll('courses?teacherId=me&courseStates=ACTIVE', 'courses'); S.cursos = cs.map(c => ({ id: c.id, name: c.name, section: c.section || '' })).sort((a, b) => a.name.localeCompare(b.name, 'es')); CLASES.forEach(c => { if (!S.mapa[c]) S.mapa[c] = adivinar(S.cursos, c); }); }
+  catch (e) { toast('❌ ' + e.message); }
+  S.cargando = false; render();
+}
+async function leerClassroom() {
+  S.cargando = true; render();
+  try {
+    const prev = {};
+    for (const c of CLASES) {
+      if (!S.mapa[c]) continue; const st = await cgetAll(`courses/${S.mapa[c]}/students`, 'students'); prev[c] = {};
+      st.forEach(s => { const p = s.profile || {}; const n = p.name || {}; const em = (p.emailAddress || '').toLowerCase(); if (!em) return; prev[c][keyOf(em)] = { nombre: n.familyName && n.givenName ? `${n.familyName.trim()}, ${n.givenName.trim()}` : (n.fullName || em), email: em }; });
+    }
+    S.preview = prev;
+  } catch (e) { toast('❌ ' + e.message); }
+  S.cargando = false; render();
+}
+async function guardarAlumnos() { const o = {}; Object.keys(S.preview).forEach(c => { o['alumnos/' + c] = S.preview[c]; }); await store.update(o); S.preview = null; toast('✅ Listas guardadas'); render(); }
+
+// ===================== RENDER =====================
+function render() {
+  if (document.querySelector('#modal .card')) return; // no repintar con una ventana abierta
+  const who = document.getElementById('who');
+  if (!S.user) { who.innerHTML = ''; document.getElementById('tabs').innerHTML = ''; document.getElementById('main').innerHTML = vistaLogin(); return; }
+  who.innerHTML = `<span class="small">${esc(S.user.profe ? 'Profesor' : corto(S.user.nombre))}${S.user.clase ? ' · ' + esc(S.user.clase) : ''}</span><button class="btn sec sm" onclick="salir()">Salir</button>`;
+  let tabs;
+  if (S.user.profe) tabs = [['revision', '✅ Apuntes'], ['resultados', '📊 Resultados'], ['asistencia', '🗓️ Asistencia'], ['incid', '⚠️ Incidencias' + (vals(S.incidencias).filter(i => i.estado === 'abierta').length ? ' (' + vals(S.incidencias).filter(i => i.estado === 'abierta').length + ')' : '')], ['liga', '🏆 Liga'], ['materiales', '📚 Materiales'], ['preguntas', '❓ Preguntas'], ['ajustes', '⚙️ Alumnos y jornadas']];
+  else tabs = [['inicio', '🏠 Inicio'], ['materiales', '📚 Materiales'], ['apuntes', '📝 Mis apuntes'], ['preguntas', '❓ Preguntas'], ['duelo', '⚔️ Duelo'], ['liga', '🏆 Liga'], ['reglamento', '📜 Reglamento']];
+  if (!tabs.find(t => t[0] === S.vista)) S.vista = tabs[0][0];
+  const clases = S.user.profe ? `<div class="row" style="margin-bottom:8px">${CLASES.map(c => `<button class="btn ${S.clase === c ? '' : 'sec'} sm" onclick="cambiarClase('${c}')">${c}</button>`).join('')}<span class="small">Jornada activa: ${jornadaActiva()} de ${S.config.numJornadas}</span></div>` : '';
+  document.getElementById('tabs').innerHTML = clases + `<div class="tabs">${tabs.map(t => `<button class="${S.vista === t[0] ? 'on' : ''}" onclick="ir('${t[0]}')">${t[1]}</button>`).join('')}</div>`;
+  if (!S.user.profe && !S.user.clase) { document.getElementById('main').innerHTML = `<div class="card"><div class="aviso">Tu cuenta (${esc(S.user.email)}) no aparece en las listas de clase. Avisa al profesor.</div></div>`; return; }
+  const V = { inicio: vistaInicio, materiales: vistaMateriales, apuntes: vistaApuntes, preguntas: vistaPreguntas, duelo: vistaDuelo, liga: vistaLiga, reglamento: () => `<div class="card doc"><h2>📜 Reglamento de los duelos</h2>${REGLAMENTO_HTML}</div>`, revision: vistaRevision, resultados: vistaResultados, asistencia: vistaAsistencia, incid: vistaIncidencias, ajustes: vistaAjustes };
+  document.getElementById('main').innerHTML = (S.error ? `<div class="err">${esc(S.error)}</div>` : '') + V[S.vista]();
+}
+function ir(v) { S.vista = v; render(); }
+function cambiarClase(c) { S.clase = c; escuchaClase(); render(); }
+
+function vistaLogin() {
+  if (DEMO) {
+    const al = Object.entries(S.alumnos).flatMap(([c, o]) => Object.entries(o || {}).map(([k, a]) => ({ c, k, ...a })));
+    return `<div class="card"><h2>🧪 Modo demo</h2><p class="small">Abre dos pestañas y entra con un alumno distinto en cada una para probar un duelo.</p>
+      ${al.length ? '' : `<button class="btn" onclick="sembrarDemo()">Crear datos de prueba</button>`}
+      <div class="row" style="margin-top:10px">${al.map(a => `<button class="btn sec" id="demo-${a.k.split('@')[0]}" onclick="entrarDemo('${a.c}','${a.k}')">${esc(corto(a.nombre))} (${a.c})</button>`).join('')}
+      <button class="btn blue" id="demo-profe" onclick="entrarDemo(null,'profe')">Profesor</button></div>
+      <p style="margin-top:12px"><button class="btn red sm" onclick="if(confirm('¿Borrar todos los datos de prueba?')){store.reset();}">Borrar datos de prueba</button></p></div>`;
+  }
+  return `<div class="card" style="text-align:center;padding:30px"><h2>Entra con tu cuenta del colegio</h2><p class="small" style="margin-bottom:14px">Usa tu correo @triana.salesianos.edu</p>
+    ${S.error ? `<div class="err">${esc(S.error)}</div>` : ''}<button class="btn big" style="max-width:360px" onclick="entrarGoogle()">🔐 Entrar con Google</button></div>`;
+}
+
+// ---------- Inicio (alumno) ----------
+function vistaInicio() {
+  const k = S.user.key, d = dueloActivoDe(k), fila = clasificacion(S.clase).find(x => x.key === k) || {};
+  const falt = faltaBloques(k);
+  return `${fila.prueba ? `<div class="aviso">📌 Has faltado a ${fila.faltas} jornadas: harás la <b>prueba alternativa</b>. Habla con el profesor.</div>` : ''}
+  ${d ? `<div class="aviso">⚔️ Tienes un duelo en marcha con <b>${esc(corto(nombreDe(d.a === k ? d.b : d.a)))}</b>. <button class="btn sm" onclick="ir('duelo')">Ir al duelo</button></div>` : ''}
+  <div class="grid2">
+  <div class="card"><h2>📝 Mis apuntes</h2><p>Validados: <b>${validados(k).length} de 10</b></p>
+    <p class="small">En los duelos entran los 10 bloques: necesitas tenerlos todos validados.</p>
+    ${falt.length ? `<p style="margin-top:6px">Para jugar te falta validar: <b>${falt.join(', ')}</b>.</p>` : `<p style="margin-top:6px">✅ Ya puedes jugar los duelos.</p>`}</div>
+  <div class="card"><h2>🏆 Mi liga</h2><p>Duelos jugados: <b>${(fila.jugados || []).length} de ${fila.disp || 0}</b></p>
+    <div style="background:#E5E7EB;border-radius:8px;height:12px;margin:8px 0"><div style="background:#2E7D4F;height:12px;border-radius:8px;width:${fila.disp ? Math.round((fila.jugados || []).length / fila.disp * 100) : 0}%"></div></div>
+    <p>Victorias ${fila.V || 0} · Derrotas ${fila.D || 0} · <b>${fila.pts || 0} puntos de liga</b></p></div>
+  </div>
+  <div class="card"><h2>¿Por dónde voy?</h2><ol class="doc" style="padding-left:20px">
+    <li>Mira la infografía del bloque en <b>Materiales</b> y lee la guía de apuntes.</li>
+    <li>Haz los apuntes en tu cuaderno y pide revisión en <b>Mis apuntes</b>.</li>
+    <li>Cuando estén validados, estudia sus preguntas en <b>Preguntas</b>.</li>
+    <li>En las jornadas, reta a tus compañeros desde <b>Liga</b>.</li></ol></div>`;
+}
+
+// ---------- Materiales ----------
+function vistaMateriales() {
+  const b = S.bloqueMat;
+  const sel = `<div class="row" style="margin-bottom:10px"><button class="btn ${b === 0 ? '' : 'sec'} sm" onclick="S.bloqueMat=0;render()">General</button>${BLOQUES.map(x => `<button class="btn ${b === x.n ? '' : 'sec'} sm" onclick="S.bloqueMat=${x.n};render()">${x.n}</button>`).join('')}<button class="btn ${b === 'guia' ? '' : 'sec'} sm" onclick="S.bloqueMat='guia';render()">Guía de apuntes</button><button class="btn ${b === 'reg' ? '' : 'sec'} sm" onclick="S.bloqueMat='reg';render()">Reglamento</button></div>`;
+  if (b === 'guia') return sel + `<div class="card doc"><h2>📝 Guía para hacer buenos apuntes</h2>${GUIA_HTML}</div>`;
+  if (b === 'reg') return sel + `<div class="card doc"><h2>📜 Reglamento</h2>${REGLAMENTO_HTML}</div>`;
+  if (b === 0) return sel + infoGeneral();
+  return sel + infoBloque(BLOQUES[b - 1]);
+}
+function cadena(items, cls) { return `<div class="chain ${cls}">${items.map((t, i) => (i ? '<div class="chev">➜</div>' : '') + `<div>${esc(t)}</div>`).join('')}</div>`; }
+function infoGeneral() {
+  return `<div class="card"><h2>Del resurgir urbano a la crisis de la Edad Media</h2><p class="small" style="margin-bottom:10px">Cada flecha se lee «provoca» o «lleva a».</p>
+  <div class="band g"><b>SIGLOS XI–XIII · CRECIMIENTO</b>${cadena(['Paz y estabilidad', 'Mejoras agrícolas (roturación, rotación trienal, arado de vertedera)', 'Más alimentos', 'Más población (de 40 a casi 75 millones)', 'Excedentes y emigración', 'Ciudades y comercio'], 'g')}
+  <div style="margin-top:8px">${cadena(['Ciudades y comercio', 'Burguesía', 'Alianza con el rey: fueros a cambio de impuestos', 'Monarquía más fuerte'], 'g')}</div>
+  <div style="margin-top:8px">${cadena(['Burguesía', 'Cultura urbana: escuelas, universidades, avances'], 'g')}</div></div>
+  <div style="text-align:center;margin:8px 0"><span class="pill" style="background:#1C2430;color:#fff;font-size:.9rem;padding:8px 14px">Hacia 1300: más población que tierras fértiles → empieza la crisis</span></div>
+  <div class="band r"><b>SIGLOS XIV–XV · CRISIS</b>${cadena(['Clima adverso', 'Hambrunas y carestías', 'Población débil', 'Peste negra (1347)', 'Campos vacíos y más cargas', 'Revueltas campesinas y urbanas'], 'r')}
+  <div style="margin-top:8px">${cadena(['Guerras: Cien Años (1337–1453)', 'Impuestos y saqueos', 'Reyes más fuertes', 'Fin de la Edad Media: Constantinopla (1453) e imprenta (h. 1450)'], 'r')}</div>
+  <div style="margin-top:8px">${cadena(['Revueltas', 'Minorías perseguidas: revuelta antijudía de 1391 (Sevilla)'], 'r')}</div></div></div>`;
+}
+function infoBloque(x) {
+  const col = x.n <= 6 ? '#2E7D4F' : '#A33A2A', cls = x.n <= 6 ? 'g' : 'r';
+  const rel = x.rel[0] === 'chain' ? cadena(x.rel[2], cls) : `<table><tr><th></th>${x.rel[2].map(h => `<th>${esc(h)}</th>`).join('')}</tr>${x.rel[3].map(r => `<tr>${r.map((c, i) => `<td>${i ? esc(c) : '<b>' + esc(c) + '</b>'}</td>`).join('')}</tr>`).join('')}</table>`;
+  return `<div class="card"><div class="small" style="color:${col};font-weight:700">BLOQUE ${x.n} · APARTADO ${x.ap} DEL LIBRO · PÁGS. ${x.pg}</div><h2 style="font-size:1.5rem">${esc(x.t)}</h2>
+  <div style="background:${col};color:#fff;border-radius:12px;padding:14px;font-size:1.2rem;font-weight:700;margin:8px 0">${esc(x.q)}</div>
+  <div class="grid2"><div class="band ${cls}" style="color:#1C2430"><h3 style="color:${col};margin-top:0">Ideas esenciales</h3><ul class="doc" style="padding-left:20px">${x.ideas.map(i => `<li>${esc(i)}</li>`).join('')}</ul></div>
+  <div><div class="band ${cls}"><h3 style="margin-top:0">Conceptos clave</h3>${x.con.map(c => `<span class="chip" style="border-color:${col};color:#1C2430">${esc(c)}</span>`).join('')}<p class="small">Defínelos con tus palabras.</p></div>
+  <div class="band" style="border:2px dashed ${col}"><h3 style="margin-top:0;color:${col}">En tus apuntes debe aparecer</h3><ul class="doc" style="padding-left:20px">${x.ap_.map(i => `<li>${esc(i)}</li>`).join('')}</ul></div></div></div>
+  <div class="band" style="background:#F3F4F6"><h3 style="margin-top:0;color:${col}">Relación clave: ${esc(x.rel[1])}</h3>${rel}</div></div>`;
+}
+
+// ---------- Mis apuntes (alumno) ----------
+function vistaApuntes() {
+  const k = S.user.key, notas = S.notas[k] || {};
+  const filas = BLOQUES.map(x => { const a = (S.apuntes[k] || {})[x.n] || {}; const e = a.estado || 'pendiente';
+    return `<tr><td><b>${x.n}</b>. ${esc(x.t)}<div class="small">Págs. ${x.pg}</div></td><td>${pill(e)}${a.solicitado && e !== 'validado' ? ' <span class="pill p-sol">Revisión pedida</span>' : ''}${notas[x.n] && e === 'revision' ? `<div class="small" style="margin-top:4px">✏️ ${esc(notas[x.n])}</div>` : ''}</td>
+    <td>${e === 'validado' ? `<button class="btn sm" onclick="S.bloquePreg=${x.n};ir('preguntas')">Ver preguntas</button>` : (a.solicitado ? '' : `<button class="btn sec sm" onclick="solicitarRevision(${x.n})">${e === 'revision' ? 'Ya lo he corregido' : 'Pedir revisión'}</button>`)}</td></tr>`; }).join('');
+  return `<div class="card"><h2>📝 Mis apuntes</h2><p class="small" style="margin-bottom:8px">Los apuntes se hacen en el cuaderno. Cuando termines un bloque, pide revisión y enséñaselo al profesor.</p><table><tr><th>Bloque</th><th>Estado</th><th></th></tr>${filas}</table></div>`;
+}
+const pill = e => `<span class="pill ${e === 'validado' ? 'p-val' : e === 'revision' ? 'p-rev' : 'p-pend'}">${e === 'validado' ? 'Validado' : e === 'revision' ? 'Necesita revisión' : 'Pendiente'}</span>`;
+
+// ---------- Preguntas ----------
+function vistaPreguntas() {
+  const prof = S.user.profe, ok = prof ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] : validados(S.user.key);
+  if (!ok.length) return `<div class="card"><h2>❓ Preguntas</h2><p>Todavía no tienes ningún bloque validado. Las preguntas de cada bloque se abren cuando el profesor valida tus apuntes.</p></div>`;
+  if (!ok.includes(S.bloquePreg)) S.bloquePreg = ok[0];
+  const b = S.bloquePreg, qs = PREG.filter(q => q.bloque === b);
+  const lista = S.tanda ? S.tanda.map(id => QMAP[id]) : qs;
+  return `<div class="card"><h2>❓ Preguntas para estudiar</h2>
+  <div class="row" style="margin-bottom:10px">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<button class="btn ${b === n ? '' : 'sec'} sm" ${ok.includes(n) ? '' : 'disabled title="Bloque sin validar"'} onclick="S.bloquePreg=${n};S.tanda=null;render()">${ok.includes(n) ? '' : '🔒'}${n}</button>`).join('')}</div>
+  <div class="row" style="margin-bottom:10px"><button class="btn blue sm" onclick="nuevaTanda()">🎲 Tanda de 5 al azar</button>${S.tanda ? '<button class="btn sec sm" onclick="S.tanda=null;render()">Ver las 10</button>' : ''}<button class="btn sec sm" onclick="S.verResp={};render()">Ocultar todas</button></div>
+  <h3>Bloque ${b}. ${esc(BLOQUES[b - 1].t)}</h3>
+  ${lista.map(q => `<div style="border-bottom:1px solid #E5E7EB;padding:10px 0"><b style="color:#1D4E89">${q.id}</b> ${esc(q.enunciado)}
+    <div style="margin-top:6px">${S.verResp[q.id] ? `<div class="sol"><b>Respuesta:</b> ${esc(q.respuesta)}<div class="small" style="margin-top:4px"><b>Ideas mínimas:</b> ${q.ideas.map(esc).join(' · ')} · Pág. ${esc(q.pagina)}</div></div>` : `<button class="btn sec sm" onclick="S.verResp['${q.id}']=1;render()">Ver respuesta</button>`}</div></div>`).join('')}</div>`;
+}
+function nuevaTanda() { const ids = PREG.filter(q => q.bloque === S.bloquePreg).map(q => q.id).sort(() => Math.random() - .5).slice(0, 5); S.tanda = ids; S.verResp = {}; render(); }
+
+// ---------- Duelo ----------
+function vistaDuelo() {
+  const me = S.user.key, d = dueloActivoDe(me);
+  if (!d) return `<div class="card"><h2>⚔️ Duelo</h2><p>No tienes ningún duelo en marcha. Ve a <b>Liga</b> para retar a un compañero.</p><button class="btn" onclick="ir('liga')">Ir a la liga</button></div>`;
+  const riv = d.a === me ? d.b : d.a, R = corto(nombreDe(riv)), YO = corto(nombreDe(me));
+  const head = `<h2>⚔️ ${esc(YO)} vs ${esc(R)}</h2>`;
+  if (d.estado === 'invitado') {
+    if (d.creador === me) return `<div class="card">${head}<p>Esperando a que <b>${esc(R)}</b> acepte el duelo en su Chromebook…</p><button class="btn sec" onclick='cancelar(${JSON.stringify({ id: d.id })})'>Cancelar reto</button></div>`;
+    return `<div class="card">${head}<p><b>${esc(R)}</b> te reta a un duelo.</p><div class="row"><button class="btn big" onclick='aceptar(${JSON.stringify({ id: d.id })})'>Aceptar</button><button class="btn sec" onclick='cancelar(${JSON.stringify({ id: d.id })})'>Ahora no</button></div></div>`;
+  }
+  if (d.estado === 'ppt') {
+    const mio = (d.ppt || {})[me];
+    return `<div class="card">${head}<p>✊✋✌️ Jugad <b>piedra, papel o tijeras</b> en persona. Después, ¿quién empieza preguntando?</p>
+    ${d.pptError ? '<div class="err">No habéis marcado lo mismo. Volved a marcarlo.</div>' : ''}
+    ${mio ? `<p class="ok">Has marcado que empieza <b>${esc(corto(nombreDe(mio)))}</b>. Esperando a ${esc(R)}…</p>` : `<div class="grid2"><button class="btn big" onclick='elegirInicio(${JSON.stringify({ id: d.id })},"${me}")'>Empiezo yo</button><button class="btn big blue" onclick='elegirInicio(${JSON.stringify({ id: d.id })},"${riv}")'>Empieza ${esc(R)}</button></div>`}
+    <p style="margin-top:10px"><button class="btn sec sm" onclick='cancelar(${JSON.stringify({ id: d.id })})'>Cancelar duelo</button></p></div>`;
+  }
+  const marc = d.marcador || {};
+  const sc = `<div class="score"><span>${esc(YO)}</span><b>${marc[me] || 0}</b><span>–</span><b>${marc[riv] || 0}</b><span>${esc(R)}</span></div><p class="small" style="text-align:center">Puntos de marcador (gana quien llega a 3)</p>`;
+  if (d.estado === 'finalizado' || d.estado === 'revision') {
+    const gane = d.ganador === me, conf = (d.conf || {})[me];
+    return `<div class="card">${head}${sc}<div class="${gane ? 'ok' : 'aviso'}" style="text-align:center;font-size:1.2rem">${gane ? '🏆 ¡Has ganado!' : '💪 Ha ganado ' + esc(R)} · ${gane ? '+3' : '+1'} puntos de liga</div>
+    ${d.estado === 'revision' ? '<div class="aviso">Pendiente de revisión del profesor.</div>' : conf ? `<p class="ok">Has confirmado el resultado. Esperando a ${esc(R)}…</p>` : `<button class="btn big" onclick='confirmar(${JSON.stringify({ id: d.id })})'>✅ Confirmo el resultado</button><button class="btn sec" style="margin-top:8px" onclick='pedirRevision(${JSON.stringify({ id: d.id })})'>No estoy de acuerdo: pedir revisión al profesor</button>`}
+    ${historial(d)}</div>`;
+  }
+  // jugando
+  const ron = d.ronda, soyPreg = d.preguntador === me, preg = corto(nombreDe(d.preguntador)), resp = soyPreg ? R : YO;
+  let cuerpo = '';
+  if (ron.fase === 'elegir') {
+    if (soyPreg) {
+      const disp = PREG.filter(q => (d.bloques || []).includes(q.bloque) && !(d.usadas || {})[q.id]);
+      const porB = {}; disp.forEach(q => (porB[q.bloque] = porB[q.bloque] || []).push(q));
+      cuerpo = `<p><b>Te toca preguntar.</b> Elige una pregunta y lee <b>solo el enunciado</b> en voz alta.</p>${Object.keys(porB).map(b => `<h3>Bloque ${b}</h3>${porB[b].map(q => `<button class="qitem" onclick='elegirPregunta(${JSON.stringify({ id: d.id })},"${q.id}")'><b>${q.id}</b> · ${esc(q.enunciado)}</button>`).join('')}`).join('')}`;
+    } else cuerpo = `<p style="font-size:1.1rem">⏳ <b>${esc(preg)}</b> está eligiendo una pregunta para ti. Cierra el libro y prepárate.</p>`;
+  } else {
+    const q = QMAP[ron.qid];
+    cuerpo = `<div class="small">Pregunta ${q.id} · Bloque ${q.bloque} · pregunta ${esc(preg)}, responde ${esc(resp)}</div><div class="enun">${esc(q.enunciado)}</div>`;
+    if (ron.fase === 'responder') {
+      if (!soyPreg) cuerpo += ron.respondio ? `<p class="ok">Has dicho: ${ron.respondio === 'si' ? 'ya he respondido' : 'no lo sé'}. Ahora ${esc(preg)} dice su respuesta.</p>` : `<p>Responde <b>en voz alta</b>, de memoria. Después pulsa:</p><div class="grid2"><button class="btn big" onclick='respondio(${JSON.stringify({ id: d.id })},"si")'>Ya he respondido</button><button class="btn big sec" onclick='respondio(${JSON.stringify({ id: d.id })},"no")'>No lo sé</button></div>`;
+      else cuerpo += !ron.respondio ? `<p>⏳ Esperando a que ${esc(R)} responda…</p>` : `<div class="aviso">${esc(R)} ${ron.respondio === 'si' ? 'ya ha respondido' : 'no lo sabe'}. <b>Ahora di tú tu respuesta en voz alta</b> (solo cuenta si tu compañero ha fallado).</div><button class="btn big blue" onclick='revelar(${JSON.stringify({ id: d.id })})'>👁️ Mostrar solución</button>`;
+    } else {
+      const voto = ((ron.votos || {})[me]);
+      cuerpo += `<div class="sol"><b>Respuesta:</b> ${esc(q.respuesta)}<div style="margin-top:6px"><b>Ideas mínimas:</b> ${q.ideas.map(esc).join(' · ')}</div><div class="small">Libro, pág. ${esc(q.pagina)}. Vale cualquier respuesta con estas ideas.</div></div>
+      ${ron.aviso ? '<div class="aviso">No habéis coincidido. Releed las ideas mínimas y votad otra vez. Si volvéis a no coincidir, la pregunta se anula y el profesor la revisará.</div>' : ''}
+      ${voto ? `<p class="ok">Has marcado tu opción. Esperando a ${esc(R)}…</p>` : `<p><b>¿Qué ha pasado?</b> Marcadlo los dos:</p>
+      <button class="btn big" onclick='votar(${JSON.stringify({ id: d.id })},"resp")'>✔️ ${esc(resp)} ha acertado → punto para ${esc(resp)}</button>
+      <button class="btn big blue" onclick='votar(${JSON.stringify({ id: d.id })},"preg")'>🔁 ${esc(resp)} ha fallado y ${esc(preg)} ha acertado → punto para ${esc(preg)}</button>
+      <button class="btn big sec" onclick='votar(${JSON.stringify({ id: d.id })},"ninguno")'>✖️ Han fallado los dos → punto para ${esc(resp)}</button>`}`;
+    }
+  }
+  return `<div class="card">${head}${sc}${cuerpo}${historial(d)}</div>`;
+}
+function historial(d) {
+  const h = vals(d.hist).sort((a, b) => a.n - b.n); if (!h.length) return '';
+  return `<h3>Preguntas del duelo</h3><table>${h.map(x => `<tr><td>${x.n}</td><td>${x.qid}</td><td>Pregunta ${esc(corto(nombreDe(x.preguntador)))}</td><td>${x.anulada ? '⚠️ Anulada (incidencia)' : 'Punto: ' + esc(corto(nombreDe(x.gana)))}</td></tr>`).join('')}</table>`;
+}
+
+// ---------- Liga ----------
+function vistaLiga() {
+  const cl = clasificacion(S.clase), prof = S.user.profe, me = S.user.key, yo = cl.find(x => x.key === me);
+  let mio = '';
+  if (!prof && yo) {
+    const activo = dueloActivoDe(me), falt = faltaBloques(me);
+    mio = `<div class="card"><h2>⚔️ Mis enfrentamientos</h2><p>Jugados <b>${yo.jugados.length}</b> de <b>${yo.disp}</b> · ${yo.V} victorias · ${yo.D} derrotas · <b>${yo.pts} puntos de liga</b></p>
+    ${falt.length ? `<div class="aviso">Para retar necesitas tener validados los 10 bloques. Te faltan: ${falt.join(', ')}.</div>` : ''}
+    <h3>Pendientes (${yo.pendientes.length})</h3><div class="row">${yo.pendientes.map(p => { const fr = faltaBloques(p.rival.key).length, ocup = dueloActivoDe(p.rival.key);
+      return `<div style="border:2px solid #E5E7EB;border-radius:10px;padding:8px;min-width:200px"><b>${esc(corto(p.rival.nombre))}</b><div class="small">${fr ? 'Le faltan bloques por validar' : ocup ? 'Está en otro duelo' : 'Disponible'}</div>
+      <button class="btn sm" style="margin-top:6px" ${falt.length || fr || ocup || activo ? 'disabled' : ''} onclick="retar('${p.rival.key}')">Retar</button></div>`; }).join('') || '<span class="small">¡No te quedan duelos pendientes!</span>'}</div>
+    <h3>Ya jugados</h3><table>${yo.jugados.map(j => `<tr><td>${esc(corto(j.rival.nombre))}</td><td>${j.gane ? '🏆 Victoria' : 'Derrota'}</td><td>${j.gane ? j.d.resultado.marcador : j.d.resultado.marcador.split('–').reverse().join('–')}</td><td>+${j.gane ? 3 : 1}</td></tr>`).join('') || '<tr><td class="small">Aún ninguno</td></tr>'}</table></div>`;
+  }
+  return mio + `<div class="card"><h2>🏆 Clasificación ${S.clase}</h2><p class="small" style="margin-bottom:8px">Ordenada por % de puntos de liga sobre el máximo posible (3 × duelos que se pueden jugar). Victoria 3 · derrota 1.</p>
+  <table><tr><th>#</th><th>Alumno</th><th>Jugados</th><th>V</th><th>D</th><th>Puntos</th><th>%</th></tr>
+  ${cl.map((x, i) => `<tr ${x.key === me ? 'style="background:#ECFDF5"' : ''}><td>${i + 1}</td><td>${esc(corto(x.nombre))}${x.prueba ? ' <span class="pill p-rev">Prueba alternativa</span>' : ''}</td><td>${x.jugados.length}/${x.disp}</td><td>${x.V}</td><td>${x.D}</td><td><b>${x.pts}</b></td><td>${x.pct}%</td></tr>`).join('')}</table></div>`;
+}
+
+// ---------- Profesor: revisión de apuntes ----------
+function vistaRevision() {
+  const al = alumnosDe(S.clase);
+  if (!al.length) return `<div class="card"><p>No hay alumnos en ${S.clase}. Impórtalos en <b>Alumnos y jornadas</b>.</p></div>`;
+  const pend = al.flatMap(a => [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter(b => ((S.apuntes[a.key] || {})[b] || {}).solicitado && estadoApunte(a.key, b) !== 'validado').map(b => ({ a, b })));
+  const col = e => e === 'validado' ? '#86EFAC' : e === 'revision' ? '#FCD34D' : '#E5E7EB';
+  return `<div class="card"><h2>✅ Revisión de apuntes · ${S.clase}</h2>
+  ${pend.length ? `<div class="aviso"><b>Revisiones pedidas (${pend.length}):</b> ${pend.map(p => `<button class="btn sm sec" style="margin:2px" onclick="abrirApunte('${p.a.key}',${p.b})">${esc(corto(p.a.nombre))} · B${p.b}</button>`).join('')}</div>` : ''}
+  <p class="small" style="margin-bottom:8px">Pulsa una casilla para cambiar su estado. Gris = pendiente · amarillo = necesita revisión · verde = validado · punto azul = revisión pedida.</p>
+  <div style="overflow-x:auto"><table><tr><th>Alumno</th>${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(b => `<th>${b}</th>`).join('')}</tr>
+  ${al.map(a => `<tr><td style="white-space:nowrap">${esc(corto(a.nombre))}</td>${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(b => { const x = (S.apuntes[a.key] || {})[b] || {}; const e = x.estado || 'pendiente';
+    return `<td><button class="cell" style="background:${col(e)}" title="${e}" onclick="abrirApunte('${a.key}',${b})">${x.solicitado && e !== 'validado' ? '🔵' : e === 'validado' ? '✓' : e === 'revision' ? '!' : ''}</button></td>`; }).join('')}</tr>`).join('')}</table></div></div>`;
+}
+function abrirApunte(k, b) {
+  const x = (S.apuntes[k] || {})[b] || {}, nota = ((S.notas[k] || {})[b]) || '';
+  document.getElementById('modal').innerHTML = `<div class="modal"><div class="card"><h2>${esc(corto(nombreDe(k)))} · Bloque ${b}</h2><p class="small">${esc(BLOQUES[b - 1].t)} · estado actual: ${x.estado || 'pendiente'}</p>
+  <label class="small" style="display:block;margin-top:10px">Qué debe corregir (si necesita revisión):</label><textarea id="notaTxt" rows="3" style="width:100%">${esc(nota)}</textarea>
+  <div class="row" style="margin-top:10px"><button class="btn" onclick="guardaApunte('${k}',${b},'validado')">✓ Validado</button><button class="btn" style="background:#B45309" onclick="guardaApunte('${k}',${b},'revision')">! Necesita revisión</button><button class="btn sec" onclick="guardaApunte('${k}',${b},'pendiente')">Pendiente</button><button class="btn sec" onclick="cerrarModal()">Cerrar</button></div></div></div>`;
+}
+async function guardaApunte(k, b, e) { const n = document.getElementById('notaTxt').value.trim(); cerrarModal(); await setApunte(S.clase, k, b, e, e === 'revision' ? n : ''); }
+function cerrarModal() { document.getElementById('modal').innerHTML = ''; render(); }
+
+// ---------- Profesor: asistencia ----------
+function vistaAsistencia() {
+  const al = alumnosDe(S.clase), js = Array.from({ length: S.config.numJornadas }, (_, i) => String(i + 1));
+  return `<div class="card"><h2>🗓️ Asistencia por jornada · ${S.clase}</h2><p class="small" style="margin-bottom:8px">Pulsa para alternar: — sin marcar · ✔ presente · ✖ ausente. Con 2 o más ausencias aparece el aviso de prueba alternativa.</p>
+  <div style="overflow-x:auto"><table><tr><th>Alumno</th>${js.map(j => `<th>J${j}</th>`).join('')}<th>Faltas</th><th></th></tr>
+  ${al.map(a => `<tr><td>${esc(corto(a.nombre))}</td>${js.map(j => { const v = (S.asistencia[j] || {})[a.key]; return `<td><button class="cell" style="background:${v === 'presente' ? '#86EFAC' : v === 'ausente' ? '#FCA5A5' : '#E5E7EB'}" onclick="marcarAsistencia('${j}','${a.key}','${v === 'presente' ? 'ausente' : v === 'ausente' ? '' : 'presente'}')">${v === 'presente' ? '✔' : v === 'ausente' ? '✖' : '—'}</button></td>`; }).join('')}
+  <td>${faltas(a.key)}</td><td>${enPrueba(a.key) ? '<span class="pill p-rev">Prueba alternativa</span>' : faltas(a.key) === 1 ? '<span class="small">Recupera sus duelos</span>' : ''}</td></tr>`).join('')}</table></div>
+  <div class="row" style="margin-top:10px"><button class="btn sec sm" onclick="todosPresentes()">Marcar a todos presentes en la jornada ${jornadaActiva()}</button></div></div>`;
+}
+async function todosPresentes() { const o = {}; alumnosDe(S.clase).forEach(a => { if (!(S.asistencia[jornadaActiva()] || {})[a.key]) o[`asistencia/${S.clase}/${jornadaActiva()}/${a.key}`] = 'presente'; }); await store.update(o); }
+
+// ---------- Profesor: incidencias ----------
+function vistaIncidencias() {
+  const inc = Object.entries(S.incidencias).map(([id, i]) => ({ id, ...i })).sort((a, b) => (a.estado === 'abierta' ? 0 : 1) - (b.estado === 'abierta' ? 0 : 1) || b.ts - a.ts);
+  return `<div class="card"><h2>⚠️ Incidencias · ${S.clase}</h2>${inc.length ? '' : '<p>No hay incidencias.</p>'}
+  ${inc.map(i => { const d = S.duelos[i.duelo] || {}; const ns = (i.duelo || '').split('|').map(k => corto(nombreDe(k))).join(' vs ');
+    return `<div style="border:2px solid ${i.estado === 'abierta' ? '#FACC15' : '#E5E7EB'};border-radius:10px;padding:10px;margin-bottom:8px"><b>${esc(ns)}</b> · ${new Date(i.ts).toLocaleString('es-ES')} · ${i.estado === 'abierta' ? '<span class="pill p-rev">Abierta</span>' : '<span class="pill p-val">Resuelta</span>'}
+    ${i.tipo === 'pregunta' ? `<p>Pregunta ${i.qid} anulada: no se pusieron de acuerdo (${Object.entries(i.votos || {}).map(([k, v]) => esc(corto(nombreDe(k))) + ': ' + ({ resp: 'acertó quien respondía', preg: 'acertó quien preguntaba', ninguno: 'fallaron los dos' })[v]).join(' · ')}).</p><p class="small">${esc(QMAP[i.qid].enunciado)}</p>` : `<p>Desacuerdo con el resultado final (${d.marcador ? Object.entries(d.marcador).map(([k, v]) => esc(corto(nombreDe(k))) + ' ' + v).join(' – ') : ''}). Motivo: ${esc(i.motivo || '—')}</p>`}
+    <div class="row">${i.tipo === 'resultado' && d.estado === 'revision' ? `<button class="btn sm" onclick="validarResultado('${i.duelo}');resolverIncidencia('${i.id}')">Validar resultado</button><button class="btn red sm" onclick="anularDuelo('${i.duelo}');resolverIncidencia('${i.id}')">Anular duelo (se repite)</button>` : ''}
+    ${i.estado === 'abierta' ? `<button class="btn sec sm" onclick="resolverIncidencia('${i.id}')">Marcar como resuelta</button>` : ''}</div></div>`; }).join('')}</div>`;
+}
+
+// ---------- Profesor: resultados ----------
+function vistaResultados() {
+  const cl = clasificacion(S.clase);
+  return `<div class="card"><h2>📊 Resultados · ${S.clase}</h2><p class="small" style="margin-bottom:8px">Evidencias separadas: apuntes, aprendizaje (aciertos en los duelos), participación y liga. El resultado de liga no es la calificación: tú decides cómo usarlo.</p>
+  <div style="overflow-x:auto"><table><tr><th>Alumno</th><th>Apuntes validados</th><th>Aciertos en duelos</th><th>Faltas</th><th>Jugados</th><th>V–D</th><th>Puntos liga</th><th>% liga</th><th></th></tr>
+  ${cl.map(x => `<tr><td>${esc(corto(x.nombre))}</td><td>${x.val}/10</td><td>${x.intentos ? `${x.aciertos}/${x.intentos} (${Math.round(x.aciertos / x.intentos * 100)}%)` : '—'}</td><td>${x.faltas}</td><td>${x.jugados.length}/${x.disp}</td><td>${x.V}–${x.D}</td><td>${x.pts}</td><td>${x.pct}%</td><td>${x.prueba ? '<span class="pill p-rev">Prueba alternativa</span>' : ''}</td></tr>`).join('')}</table></div>
+  <button class="btn sec sm" style="margin-top:10px" onclick="exportarCSV()">⬇️ Exportar CSV</button></div>`;
+}
+function exportarCSV() {
+  const cl = clasificacion(S.clase), rows = [['Alumno', 'Email', 'Apuntes validados', 'Aciertos', 'Intentos', 'Faltas', 'Jugados', 'Disputables', 'Victorias', 'Derrotas', 'Puntos liga', '% liga', 'Prueba alternativa']];
+  cl.forEach(x => rows.push([x.nombre, x.email || '', x.val, x.aciertos, x.intentos, x.faltas, x.jugados.length, x.disp, x.V, x.D, x.pts, x.pct, x.prueba ? 'Sí' : 'No']));
+  const csv = '﻿' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `duelos_tema6_${S.clase}.csv`; a.click();
+}
+
+// ---------- Profesor: alumnos y jornadas ----------
+function vistaAjustes() {
+  const n = S.config.numJornadas;
+  const jHtml = Array.from({ length: n }, (_, i) => String(i + 1)).map(j => `<tr><td><b>Jornada ${j}</b></td><td>${String(S.config.jornadaActiva) === j ? '<span class="pill p-val">Activa</span>' : `<button class="btn sec sm" onclick="activarJornada('${j}')">Activar</button>`}</td></tr>`).join('');
+  let cls = '';
+  if (DEMO) cls = '<p class="small">En modo demo los alumnos son de prueba.</p>';
+  else if (S.cargando) cls = '<p>⏳ Conectando con Classroom…</p>';
+  else if (!S.cursos) cls = `<button class="btn" onclick="conectarClassroom()">📥 Conectar con Google Classroom</button>`;
+  else if (!S.preview) cls = CLASES.map(c => `<label class="small">${c}</label><select style="width:100%;margin-bottom:8px" onchange="S.mapa['${c}']=this.value"><option value="">— No importar —</option>${S.cursos.map(x => `<option value="${esc(x.id)}" ${S.mapa[c] === x.id ? 'selected' : ''}>${esc(x.name)}${x.section ? ' · ' + esc(x.section) : ''}</option>`).join('')}</select>`).join('') + `<button class="btn" onclick="leerClassroom()">👀 Ver alumnos antes de guardar</button>`;
+  else cls = Object.keys(S.preview).map(c => `<h3>${c} · ${Object.keys(S.preview[c]).length} alumnos</h3><div class="small" style="max-height:140px;overflow:auto;background:#F9FAFB;padding:6px;border-radius:8px">${vals(S.preview[c]).map(a => esc(a.nombre) + ' · ' + esc(a.email)).join('<br>')}</div>`).join('') + `<div class="row" style="margin-top:10px"><button class="btn" onclick="guardarAlumnos()">💾 Guardar listas</button><button class="btn sec" onclick="S.preview=null;render()">Cancelar</button></div>`;
+  return `<div class="card"><h2>🗓️ Jornadas</h2><p class="small" style="margin-bottom:8px">En todos los duelos entran los 10 bloques. Solo se puede retar si los dos tienen validados los 10. La jornada activa sirve para la asistencia.</p><table>${jHtml}</table>
+  <button class="btn sec sm" style="margin-top:8px" onclick="nuevaJornada()">➕ Añadir jornada</button></div>
+  <div class="card"><h2>👥 Alumnos (desde Classroom)</h2><table>${CLASES.map(c => `<tr><td>${c}</td><td>${Object.keys(S.alumnos[c] || {}).length} alumnos</td></tr>`).join('')}</table><div style="margin-top:10px">${cls}</div>
+  <p class="small" style="margin-top:8px">Se guarda nombre y correo del colegio de cada alumno para que entre con su cuenta.</p></div>`;
+}
+function cfgCopia() { return clone(S.config || CONFIG_DEFECTO); }
+async function activarJornada(j) { const c = cfgCopia(); c.jornadaActiva = Number(j); await guardarConfig(c); }
+async function nuevaJornada() { const c = cfgCopia(); c.numJornadas = (c.numJornadas || 3) + 1; await guardarConfig(c); }
+
+// ===================== DEMO =====================
+async function sembrarDemo() {
+  const nombres = ['Romero, Ana', 'Vega, Luis', 'Castro, Marta', 'Iglesias, Pablo', 'Navarro, Sara', 'Ortega, Hugo'];
+  const al = {}; nombres.forEach((n, i) => { const em = `alumno${i + 1}${DOMINIO}`; al[keyOf(em)] = { nombre: n, email: em }; });
+  const ap = {}; Object.keys(al).forEach((k, i) => { ap[k] = {}; for (let b = 1; b <= (i < 4 ? 10 : 8); b++) ap[k][b] = { estado: 'validado', ts: Date.now() }; });
+  await store.update({ 'alumnos/2ºA': al, 'apuntes/2ºA': ap, config: CONFIG_DEFECTO });
+}
+function entrarDemo(c, k) {
+  if (k === 'profe') S.user = { email: PROFESOR, key: keyOf(PROFESOR), nombre: 'Profesor', profe: true };
+  else { S.user = { email: S.alumnos[c][k].email, key: k, nombre: S.alumnos[c][k].nombre, clase: c, profe: false }; S.clase = c; }
+  escuchaClase(); render();
+}
+
+arrancar();
+
+</script>
+</body>
+</html>
