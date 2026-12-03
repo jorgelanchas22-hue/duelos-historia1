@@ -287,11 +287,14 @@ function arrancar() {
   });
 }
 let globalListeners = [];
+let rosterLoaded = false;
+let googlePending = false;
 function stopListeners() {
   globalListeners.forEach(stop => stop());
   subsClase.forEach(stop => stop());
   globalListeners = [];
   subsClase = [];
+  rosterLoaded = false;
   S.alumnos = {};
   S.apuntes = {};
   S.notas = {};
@@ -301,6 +304,7 @@ function escuchaGlobal() {
   if (globalListeners.length) { escuchaClase(); return; }
   globalListeners.push(store.on('config', v => { S.config = normConfig(v); render(); }));
   globalListeners.push(store.on('alumnos', v => {
+    rosterLoaded = true;
     S.alumnos = v || {};
     if (S.user && !S.user.profe) {
       const c = CLASES.find(c => S.alumnos[c]?.[S.user.key]);
@@ -326,9 +330,25 @@ function escuchaClase() {
   }
 }
 async function entrarGoogle() {
+  if (googlePending) return;
+  googlePending = true;
   S.error = '';
-  const p = new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account', hd: 'triana.salesianos.edu' });
-  try { await firebase.app('duelos-aula').auth().signInWithPopup(p); } catch (e) { S.error = e.code === 'auth/popup-closed-by-user' ? 'Se cerró la ventana de Google.' : 'No se pudo iniciar sesión: ' + e.message; render(); }
+  render();
+  try {
+    const provider = new firebase.auth.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account', hd: 'triana.salesianos.edu' });
+    await firebase.app('duelos-aula').auth().signInWithPopup(provider);
+  } catch (e) {
+    const messages = {
+      'auth/popup-closed-by-user': 'Se cerró la ventana de Google. Puedes volver a intentarlo.',
+      'auth/cancelled-popup-request': 'Cierra las otras ventanas de acceso de Google y vuelve a pulsar una vez.',
+      'auth/popup-blocked': 'El navegador ha bloqueado la ventana de Google. Permítela para esta página o entra con tu código.'
+    };
+    S.error = messages[e.code] || 'No se pudo iniciar sesión: ' + e.message;
+  } finally {
+    googlePending = false;
+    render();
+  }
 }
 function enterCodeStudent(info) {
   stopListeners();
@@ -570,7 +590,7 @@ function render() {
   if (!tabs.find(t => t[0] === S.vista)) S.vista = tabs[0][0];
   const clases = S.user.profe ? `<div class="row" style="margin-bottom:8px">${CLASES.map(c => `<button class="btn ${S.clase === c ? '' : 'sec'} sm" onclick="cambiarClase('${c}')">${c}</button>`).join('')}<span class="small">Jornada activa: ${jornadaActiva()} de ${S.config.numJornadas}</span></div>` : '';
   document.getElementById('tabs').innerHTML = clases + `<div class="tabs">${tabs.map(t => `<button class="${S.vista === t[0] ? 'on' : ''}" onclick="ir('${t[0]}')">${t[1]}</button>`).join('')}</div>`;
-  if (!S.user.profe && !S.user.clase) { document.getElementById('main').innerHTML = `<div class="card"><div class="aviso">Tu cuenta (${esc(S.user.email)}) no aparece en las listas de clase. Avisa al profesor.</div></div>`; return; }
+  if (!S.user.profe && !S.user.clase) { document.getElementById('main').innerHTML = `<div class="card"><div class="aviso">${rosterLoaded ? 'Tu cuenta no aparece en las listas de esta aplicación. Avisa al profesor.' : 'Consultando las listas de clase…'}</div></div>`; return; }
   const V = { inicio: vistaInicio, materiales: vistaMateriales, apuntes: vistaApuntes, preguntas: vistaPreguntas, duelo: vistaDuelo, liga: vistaLiga, reglamento: () => `<div class="card doc"><h2>📜 Reglamento de los duelos</h2>${REGLAMENTO_HTML}</div>`, revision: vistaRevision, resultados: vistaResultados, asistencia: vistaAsistencia, incid: vistaIncidencias, ajustes: vistaAjustes };
   document.getElementById('main').innerHTML = (S.error ? `<div class="err">${esc(S.error)}</div>` : '') + V[S.vista]();
 }
@@ -587,7 +607,7 @@ function vistaLogin() {
       <p style="margin-top:12px"><button class="btn red sm" onclick="if(confirm('¿Borrar todos los datos de prueba?')){store.reset();}">Borrar datos de prueba</button></p></div>`;
   }
   return `<div class="card" style="text-align:center;padding:30px"><h2>Entra con tu cuenta del colegio</h2><p class="small" style="margin-bottom:14px">Usa tu correo @triana.salesianos.edu</p>
-    ${S.error ? `<div class="err">${esc(S.error)}</div>` : ''}<button class="btn big" style="max-width:360px" onclick="entrarGoogle()">🔐 Entrar con Google</button></div>
+    ${S.error ? `<div class="err">${esc(S.error)}</div>` : ''}<button class="btn big" style="max-width:360px" onclick="entrarGoogle()" ${googlePending ? 'disabled' : ''}>${googlePending ? 'Abriendo Google…' : '🔐 Entrar con Google'}</button></div>
     <div class="card"><h2>Entra con tu código individual</h2><form class="row" onsubmit="event.preventDefault();entrarCodigo(this)">
     <label>Grupo <select name="grupo">${CLASES.map(c=>`<option>${c}</option>`).join('')}</select></label>
     <label>Código <input name="codigo" autocomplete="off" maxlength="8" required></label><button class="btn">Entrar</button></form></div>`;
