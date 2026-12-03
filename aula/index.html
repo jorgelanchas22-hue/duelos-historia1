@@ -41,7 +41,7 @@ select,input,textarea{padding:9px;border:2px solid #D1D5DB;border-radius:9px;fon
 .qitem:hover{border-color:#2E7D4F}
 .cell{width:34px;height:30px;border-radius:6px;border:none;cursor:pointer;font-weight:700;font-size:.75rem}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:14px;z-index:50}
-.modal .card{max-width:520px;width:100%}
+.modal .card{max-width:520px;width:100%;max-height:90vh;overflow:auto}
 .chain{display:flex;align-items:stretch;gap:6px;flex-wrap:wrap}
 .chain div{flex:1 1 130px;border:2px solid currentColor;border-radius:10px;padding:8px;text-align:center;font-weight:600;font-size:.88rem;background:#fff;color:#1C2430}
 .chev{flex:0 0 auto!important;border:none!important;align-self:center;padding:0!important;font-size:1.3rem;background:none!important}
@@ -267,34 +267,53 @@ let store = null, subsClase = [], classroomToken = null;
 // ===================== ARRANQUE =====================
 function arrancar() {
   if (DEMO) { store = LocalStore(); setStatus('🧪 Modo demo: los datos solo se guardan en este navegador'); escuchaGlobal(); render(); return; }
-  try { firebase.initializeApp(firebaseConfig); } catch (e) { S.error = 'No se pudo iniciar Firebase'; render(); return; }
-  store = FireStore(firebase.database());
-  firebase.auth().onAuthStateChanged(async u => {
-    if (!u || u.isAnonymous) { S.user = null; render(); return; }
+  try { firebase.initializeApp(firebaseConfig, 'duelos-aula'); } catch (e) { S.error = 'No se pudo iniciar Firebase'; render(); return; }
+  store = FireStore(firebase.app('duelos-aula').database());
+  firebase.app('duelos-aula').auth().onAuthStateChanged(async u => {
+    if (!u) { S.user = null; stopListeners(); render(); return; }
+    if (u.isAnonymous) {
+      try {
+        const link = await store.get('vinculos/' + u.uid);
+        const info = link && await store.get('codigos/' + link.codigo);
+        if (info && CLASES.includes(info.clase) && info.key) enterCodeStudent(info);
+      } catch (e) { toast('No se pudo recuperar el acceso por código.'); }
+      render(); return;
+    }
     const email = (u.email || '').toLowerCase();
-    if (email === PROFESOR) { S.user = { email, key: keyOf(email), nombre: 'Profesor', profe: true }; escuchaGlobal(); render(); return; }
-    if (!email.endsWith(DOMINIO)) { S.error = 'Entra con tu cuenta del colegio (' + DOMINIO + ').'; await firebase.auth().signOut(); render(); return; }
+    if (u.emailVerified && [PROFESOR, 'jorgelanchas22@gmail.com'].includes(email)) { S.user = { email, key: keyOf(email), nombre: 'Profesor', profe: true }; escuchaGlobal(); render(); return; }
+    if (!email.endsWith(DOMINIO)) { S.error = 'Entra con tu cuenta del colegio (' + DOMINIO + ').'; await firebase.app('duelos-aula').auth().signOut(); render(); return; }
     S.user = { email, key: keyOf(email), nombre: u.displayName || email, profe: false };
     escuchaGlobal(); render();
   });
 }
-let escuchando = false;
+let globalListeners = [];
+function stopListeners() {
+  globalListeners.forEach(stop => stop());
+  subsClase.forEach(stop => stop());
+  globalListeners = [];
+  subsClase = [];
+  S.alumnos = {};
+  S.apuntes = {};
+  S.notas = {};
+  S.vista = 'inicio';
+}
 function escuchaGlobal() {
-  if (escuchando) { escuchaClase(); return; } escuchando = true;
-  store.on('config', v => { S.config = normConfig(v); render(); });
-  store.on('alumnos', v => {
+  if (globalListeners.length) { escuchaClase(); return; }
+  globalListeners.push(store.on('config', v => { S.config = normConfig(v); render(); }));
+  globalListeners.push(store.on('alumnos', v => {
     S.alumnos = v || {};
     if (S.user && !S.user.profe) {
-      const c = CLASES.find(c => S.alumnos[c] && S.alumnos[c][S.user.key]);
-      if (c) { S.user.clase = c; S.user.nombre = S.alumnos[c][S.user.key].nombre; if (S.clase !== c) { S.clase = c; escuchaClase(); } }
-      else S.user.clase = null;
+      const c = CLASES.find(c => S.alumnos[c]?.[S.user.key]);
+      if (c) { S.user.clase = c; S.user.nombre = S.alumnos[c][S.user.key].nombre; if (S.clase !== c || !subsClase.length) { S.clase = c; escuchaClase(); } }
+      else { S.user.clase = null; escuchaClase(); }
     }
     render();
-  });
+  }));
   escuchaClase();
 }
 function escuchaClase() {
   subsClase.forEach(f => f()); subsClase = [];
+  if (!S.user?.profe && !S.user?.clase && !DEMO) return;
   const c = S.clase; S.apuntes = {}; S.duelos = {}; S.asistencia = {}; S.incidencias = {}; S.notas = {};
   subsClase.push(store.on('apuntes/' + c, v => { S.apuntes = v || {}; render(); }));
   subsClase.push(store.on('duelos/' + c, v => { S.duelos = v || {}; render(); }));
@@ -309,9 +328,33 @@ function escuchaClase() {
 async function entrarGoogle() {
   S.error = '';
   const p = new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account', hd: 'triana.salesianos.edu' });
-  try { await firebase.auth().signInWithPopup(p); } catch (e) { S.error = e.code === 'auth/popup-closed-by-user' ? 'Se cerró la ventana de Google.' : 'No se pudo iniciar sesión: ' + e.message; render(); }
+  try { await firebase.app('duelos-aula').auth().signInWithPopup(p); } catch (e) { S.error = e.code === 'auth/popup-closed-by-user' ? 'Se cerró la ventana de Google.' : 'No se pudo iniciar sesión: ' + e.message; render(); }
 }
-function salir() { if (DEMO) { S.user = null; render(); return; } firebase.auth().signOut(); }
+function enterCodeStudent(info) {
+  stopListeners();
+  S.clase = info.clase;
+  S.user = { key: info.key, nombre: 'Alumno', clase: info.clase, profe: false };
+  escuchaGlobal();
+}
+async function entrarCodigo(form) {
+  const { grupo, codigo } = form.elements;
+  const code = codigo.value.trim().toUpperCase();
+  if (!/^[A-Z0-9]{8}$/.test(code)) { S.error = 'Escribe los ocho caracteres de tu código.'; render(); return; }
+  const button = form.querySelector('button');
+  button.disabled = true;
+  try {
+    const auth = firebase.app('duelos-aula').auth();
+    if (auth.currentUser && !auth.currentUser.isAnonymous) await auth.signOut();
+    const u = auth.currentUser || (await auth.signInAnonymously()).user;
+    const info = await store.get('codigos/' + code);
+    if (!info || info.clase !== grupo.value || !info.key) throw Error('El código no coincide con el grupo elegido.');
+    await store.set('vinculos/' + u.uid, { codigo: code });
+    S.error = '';
+    enterCodeStudent(info);
+  } catch (e) { S.error = e.message; }
+  finally { button.disabled = false; render(); }
+}
+function salir() { if (DEMO) { S.user = null; render(); return; } firebase.app('duelos-aula').auth().signOut(); }
 
 function normConfig(v) {
   if (!v) return clone(CONFIG_DEFECTO);
@@ -437,10 +480,45 @@ async function setApunte(c, k, b, estado, nota) {
   const o = {}; o[`apuntes/${c}/${k}/${b}`] = { estado, ts: Date.now() };
   o[`notas/${c}/${k}/${b}`] = nota ? nota : null; await store.update(o);
 }
-async function solicitarRevision(b) {
-  const c = S.user.clase, k = S.user.key;
-  await store.tx(`apuntes/${c}/${k}/${b}`, cur => ({ ...(cur || { estado: 'pendiente' }), solicitado: true, ts: Date.now() }));
-  toast('Revisión solicitada para el bloque ' + b);
+async function prepareNotePhoto(file){
+  let bitmap;
+  try{bitmap=await createImageBitmap(file)}catch{throw Error('No se pudo abrir la imagen. Prueba con una foto JPEG o PNG.')}
+  const canvas=document.createElement('canvas');
+  try{
+   const scale=Math.min(1,1800/Math.max(bitmap.width,bitmap.height));
+   canvas.width=Math.max(1,Math.round(bitmap.width*scale));
+   canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+   const ctx=canvas.getContext('2d');
+   ctx.fillStyle='white';
+   ctx.fillRect(0,0,canvas.width,canvas.height);
+   ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+  }finally{bitmap.close()}
+  let photo=canvas.toDataURL('image/jpeg',.84);
+  if(photo.length>700000)photo=canvas.toDataURL('image/jpeg',.65);
+  return photo;
+}
+async function solicitarRevision(b, form) {
+  const files = Array.from(form.querySelector('input').files);
+  if (files.length < 1 || files.length > 2) { toast('Selecciona una o dos fotos.'); return; }
+  const button = form.querySelector('button');
+  if (button.disabled) return;
+  button.disabled = true;
+  const { clase: c, key: k } = S.user;
+  const base = `${c}/${k}/${b}`;
+  try {
+    const photos = [];
+    for (const file of files) photos.push(await prepareNotePhoto(file));
+    if (photos.some(photo => photo.length > 700000)) throw Error('Alguna foto es demasiado grande.');
+    const current = await store.get('apuntes/' + base);
+    if (current?.estado === 'validado') throw Error('Este bloque ya está validado.');
+    await store.update({
+      ['fotosApuntes/' + base]: { primera: photos[0], ...(photos[1] ? { segunda: photos[1] } : {}) },
+      ['apuntes/' + base]: { estado: current?.estado || 'pendiente', solicitado: true, ts: Date.now() }
+    });
+    toast('Entrega del bloque ' + b + ' recibida. Pendiente de revisión.');
+    form.reset();
+  } catch (e) { toast(e.message); }
+  finally { button.disabled = false; button.blur(); render(); }
 }
 async function marcarAsistencia(j, k, v) { await store.set(`asistencia/${S.clase}/${j}/${k}`, v || null); }
 async function resolverIncidencia(id) { await store.set(`incidencias/${S.clase}/${id}/estado`, 'resuelta'); }
@@ -453,7 +531,7 @@ async function guardarConfig(cfg) { await store.set('config', cfg); }
 // ===================== CLASSROOM =====================
 async function pedirTokenClassroom() {
   const p = new firebase.auth.GoogleAuthProvider(); CLASSROOM_SCOPES.forEach(s => p.addScope(s)); p.setCustomParameters({ prompt: 'consent', login_hint: PROFESOR });
-  const res = await firebase.auth().signInWithPopup(p);
+  const res = await firebase.app('duelos-aula').auth().signInWithPopup(p);
   if (((res.user && res.user.email) || '').toLowerCase() !== PROFESOR) throw new Error('Cuenta no autorizada');
   classroomToken = res.credential && res.credential.accessToken; if (!classroomToken) throw new Error('Google no dio permiso para Classroom');
 }
@@ -482,7 +560,7 @@ async function guardarAlumnos() { const o = {}; Object.keys(S.preview).forEach(c
 
 // ===================== RENDER =====================
 function render() {
-  if (document.querySelector('#modal .card')) return; // no repintar con una ventana abierta
+  if (document.querySelector('#modal .card') || document.querySelector('form[data-upload] input:focus, form[data-upload] button:disabled')) return; // no repintar con una ventana abierta
   const who = document.getElementById('who');
   if (!S.user) { who.innerHTML = ''; document.getElementById('tabs').innerHTML = ''; document.getElementById('main').innerHTML = vistaLogin(); return; }
   who.innerHTML = `<span class="small">${esc(S.user.profe ? 'Profesor' : corto(S.user.nombre))}${S.user.clase ? ' · ' + esc(S.user.clase) : ''}</span><button class="btn sec sm" onclick="salir()">Salir</button>`;
@@ -509,7 +587,10 @@ function vistaLogin() {
       <p style="margin-top:12px"><button class="btn red sm" onclick="if(confirm('¿Borrar todos los datos de prueba?')){store.reset();}">Borrar datos de prueba</button></p></div>`;
   }
   return `<div class="card" style="text-align:center;padding:30px"><h2>Entra con tu cuenta del colegio</h2><p class="small" style="margin-bottom:14px">Usa tu correo @triana.salesianos.edu</p>
-    ${S.error ? `<div class="err">${esc(S.error)}</div>` : ''}<button class="btn big" style="max-width:360px" onclick="entrarGoogle()">🔐 Entrar con Google</button></div>`;
+    ${S.error ? `<div class="err">${esc(S.error)}</div>` : ''}<button class="btn big" style="max-width:360px" onclick="entrarGoogle()">🔐 Entrar con Google</button></div>
+    <div class="card"><h2>Entra con tu código individual</h2><form class="row" onsubmit="event.preventDefault();entrarCodigo(this)">
+    <label>Grupo <select name="grupo">${CLASES.map(c=>`<option>${c}</option>`).join('')}</select></label>
+    <label>Código <input name="codigo" autocomplete="off" maxlength="8" required></label><button class="btn">Entrar</button></form></div>`;
 }
 
 // ---------- Inicio (alumno) ----------
@@ -569,8 +650,10 @@ function vistaApuntes() {
   const k = S.user.key, notas = S.notas[k] || {};
   const filas = BLOQUES.map(x => { const a = (S.apuntes[k] || {})[x.n] || {}; const e = a.estado || 'pendiente';
     return `<tr><td><b>${x.n}</b>. ${esc(x.t)}<div class="small">Págs. ${x.pg}</div></td><td>${pill(e)}${a.solicitado && e !== 'validado' ? ' <span class="pill p-sol">Revisión pedida</span>' : ''}${notas[x.n] && e === 'revision' ? `<div class="small" style="margin-top:4px">✏️ ${esc(notas[x.n])}</div>` : ''}</td>
-    <td>${e === 'validado' ? `<button class="btn sm" onclick="S.bloquePreg=${x.n};ir('preguntas')">Ver preguntas</button>` : (a.solicitado ? '' : `<button class="btn sec sm" onclick="solicitarRevision(${x.n})">${e === 'revision' ? 'Ya lo he corregido' : 'Pedir revisión'}</button>`)}</td></tr>`; }).join('');
-  return `<div class="card"><h2>📝 Mis apuntes</h2><p class="small" style="margin-bottom:8px">Los apuntes se hacen en el cuaderno. Cuando termines un bloque, pide revisión y enséñaselo al profesor.</p><table><tr><th>Bloque</th><th>Estado</th><th></th></tr>${filas}</table></div>`;
+    <td>${e === 'validado' ? `<button class="btn sm" onclick="S.bloquePreg=${x.n};ir('preguntas')">Ver preguntas</button>` : `<form data-upload onsubmit="event.preventDefault();solicitarRevision(${x.n},this)">
+      <label>Una o dos fotos <input type="file" accept="image/*" multiple required></label>
+      <button class="btn sec sm">${a.solicitado ? 'Reemplazar entrega' : 'Enviar apuntes'}</button></form>`}</td></tr>`; }).join('');
+  return `<div class="card"><h2>📝 Mis apuntes</h2><p class="small" style="margin-bottom:8px">Los apuntes se hacen en el cuaderno. Cuando termines un bloque, envía una o dos fotos legibles. Las preguntas aparecen cuando el profesor valida la entrega.</p><table><tr><th>Bloque</th><th>Estado</th><th></th></tr>${filas}</table></div>`;
 }
 const pill = e => `<span class="pill ${e === 'validado' ? 'p-val' : e === 'revision' ? 'p-rev' : 'p-pend'}">${e === 'validado' ? 'Validado' : e === 'revision' ? 'Necesita revisión' : 'Pendiente'}</span>`;
 
@@ -578,9 +661,9 @@ const pill = e => `<span class="pill ${e === 'validado' ? 'p-val' : e === 'revis
 function vistaPreguntas() {
   const prof = S.user.profe, ok = prof ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] : validados(S.user.key);
   if (!ok.length) return `<div class="card"><h2>❓ Preguntas</h2><p>Todavía no tienes ningún bloque validado. Las preguntas de cada bloque se abren cuando el profesor valida tus apuntes.</p></div>`;
-  if (!ok.includes(S.bloquePreg)) S.bloquePreg = ok[0];
+  if (!ok.includes(S.bloquePreg)) { S.bloquePreg = ok[0]; S.tanda = null; }
   const b = S.bloquePreg, qs = PREG.filter(q => q.bloque === b);
-  const lista = S.tanda ? S.tanda.map(id => QMAP[id]) : qs;
+  const lista = S.tanda ? S.tanda.map(id => QMAP[id]).filter(q => q?.bloque === b) : qs;
   return `<div class="card"><h2>❓ Preguntas para estudiar</h2>
   <div class="row" style="margin-bottom:10px">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<button class="btn ${b === n ? '' : 'sec'} sm" ${ok.includes(n) ? '' : 'disabled title="Bloque sin validar"'} onclick="S.bloquePreg=${n};S.tanda=null;render()">${ok.includes(n) ? '' : '🔒'}${n}</button>`).join('')}</div>
   <div class="row" style="margin-bottom:10px"><button class="btn blue sm" onclick="nuevaTanda()">🎲 Tanda de 5 al azar</button>${S.tanda ? '<button class="btn sec sm" onclick="S.tanda=null;render()">Ver las 10</button>' : ''}<button class="btn sec sm" onclick="S.verResp={};render()">Ocultar todas</button></div>
@@ -678,11 +761,27 @@ function vistaRevision() {
   ${al.map(a => `<tr><td style="white-space:nowrap">${esc(corto(a.nombre))}</td>${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(b => { const x = (S.apuntes[a.key] || {})[b] || {}; const e = x.estado || 'pendiente';
     return `<td><button class="cell" style="background:${col(e)}" title="${e}" onclick="abrirApunte('${a.key}',${b})">${x.solicitado && e !== 'validado' ? '🔵' : e === 'validado' ? '✓' : e === 'revision' ? '!' : ''}</button></td>`; }).join('')}</tr>`).join('')}</table></div></div>`;
 }
-function abrirApunte(k, b) {
+async function abrirApunte(k, b) {
   const x = (S.apuntes[k] || {})[b] || {}, nota = ((S.notas[k] || {})[b]) || '';
   document.getElementById('modal').innerHTML = `<div class="modal"><div class="card"><h2>${esc(corto(nombreDe(k)))} · Bloque ${b}</h2><p class="small">${esc(BLOQUES[b - 1].t)} · estado actual: ${x.estado || 'pendiente'}</p>
-  <label class="small" style="display:block;margin-top:10px">Qué debe corregir (si necesita revisión):</label><textarea id="notaTxt" rows="3" style="width:100%">${esc(nota)}</textarea>
-  <div class="row" style="margin-top:10px"><button class="btn" onclick="guardaApunte('${k}',${b},'validado')">✓ Validado</button><button class="btn" style="background:#B45309" onclick="guardaApunte('${k}',${b},'revision')">! Necesita revisión</button><button class="btn sec" onclick="guardaApunte('${k}',${b},'pendiente')">Pendiente</button><button class="btn sec" onclick="cerrarModal()">Cerrar</button></div></div></div>`;
+  <div id="fotosRevision">Cargando fotos…</div><label class="small" style="display:block;margin-top:10px">Qué debe corregir (si necesita revisión):</label><textarea id="notaTxt" rows="3" style="width:100%">${esc(nota)}</textarea>
+  <div class="row" style="margin-top:10px"><button id="validarFoto" class="btn" disabled onclick="guardaApunte('${k}',${b},'validado')">✓ Validado</button><button class="btn" style="background:#B45309" onclick="guardaApunte('${k}',${b},'revision')">! Necesita revisión</button><button class="btn sec" onclick="guardaApunte('${k}',${b},'pendiente')">Pendiente</button><button class="btn sec" onclick="cerrarModal()">Cerrar</button></div></div></div>`;
+  const container = document.getElementById('fotosRevision');
+  const validate = document.getElementById('validarFoto');
+  try {
+    const photos = await store.get(`fotosApuntes/${S.clase}/${k}/${b}`);
+    const images = [photos?.primera, photos?.segunda].filter(src => /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(src || ''));
+    container.textContent = images.length ? '' : 'Este bloque todavía no tiene fotos.';
+    for (const src of images) {
+      const img = new Image();
+      img.src = src;
+      img.alt = 'Foto de los apuntes del bloque ' + b;
+      img.style.cssText = 'display:block;width:100%;margin:12px 0';
+      container.append(img);
+    }
+    validate.disabled = !images.length;
+  } catch (e) { container.textContent = 'No se pudieron cargar las fotos.'; }
+
 }
 async function guardaApunte(k, b, e) { const n = document.getElementById('notaTxt').value.trim(); cerrarModal(); await setApunte(S.clase, k, b, e, e === 'revision' ? n : ''); }
 function cerrarModal() { document.getElementById('modal').innerHTML = ''; render(); }
@@ -737,7 +836,31 @@ function vistaAjustes() {
   return `<div class="card"><h2>🗓️ Jornadas</h2><p class="small" style="margin-bottom:8px">En todos los duelos entran los 10 bloques. Solo se puede retar si los dos tienen validados los 10. La jornada activa sirve para la asistencia.</p><table>${jHtml}</table>
   <button class="btn sec sm" style="margin-top:8px" onclick="nuevaJornada()">➕ Añadir jornada</button></div>
   <div class="card"><h2>👥 Alumnos (desde Classroom)</h2><table>${CLASES.map(c => `<tr><td>${c}</td><td>${Object.keys(S.alumnos[c] || {}).length} alumnos</td></tr>`).join('')}</table><div style="margin-top:10px">${cls}</div>
-  <p class="small" style="margin-top:8px">Se guarda nombre y correo del colegio de cada alumno para que entre con su cuenta.</p></div>`;
+  <p class="small" style="margin-top:8px">Se guarda nombre y correo del colegio de cada alumno para que entre con su cuenta.</p>
+  ${DEMO ? '' : '<button class="btn sec sm" onclick="descargarCodigos(this)">Descargar códigos del grupo seleccionado</button>'}</div>`;
+}
+async function descargarCodigos(button) {
+  button.disabled = true;
+  try {
+    const roster = alumnosDe(S.clase);
+    if (!roster.length) throw Error('Este grupo todavía no tiene alumnos.');
+    const existing = await store.get('codigos') || {};
+    const byStudent = new Map(Object.entries(existing)
+      .filter(([,info]) => info.clase === S.clase)
+      .map(([code,info]) => [info.key,code]));
+    const rows = [['Grupo','Alumno','Código'], ...roster
+      .filter(a => byStudent.has(a.key))
+      .map(a => [S.clase,a.nombre,byStudent.get(a.key)])];
+    if (rows.length === 1) throw Error('Este grupo todavía no tiene códigos individuales. Los alumnos registrados pueden entrar con Google.');
+    const csv = '\ufeff' + rows.map(row => row.map(value => '"' + String(value).replaceAll('"','""') + '"').join(';')).join('\n');
+    const url = URL.createObjectURL(new Blob([csv], { type:'text/csv;charset=utf-8' }));
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'codigos-duelos-' + S.clase + '.csv';
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (e) { toast(e.message); }
+  finally { button.disabled = false; }
 }
 function cfgCopia() { return clone(S.config || CONFIG_DEFECTO); }
 async function activarJornada(j) { const c = cfgCopia(); c.jornadaActiva = Number(j); await guardarConfig(c); }
