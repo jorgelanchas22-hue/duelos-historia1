@@ -204,6 +204,7 @@ const CLASSROOM_SCOPES = [
   'https://www.googleapis.com/auth/classroom.profile.emails'
 ];
 const DEMO = new URLSearchParams(location.search).has('demo');
+const PROPUESTAS = DEMO; // preguntas creadas por el alumnado: activar cuando estén las reglas de Firebase
 const PREG = BANCO.preguntas;
 const ESENCIALES = new Set(['002','004','005','006','009','011','012','013','015','018','022','023','025','026','028','031','032','035','036','037','041','044','046','048','050','051','055','056','058','059','061','062','064','067','069','071','072','073','074','076','081','083','084','085','090','091','093','094','097','099']);
 const BANCO_ACS = [
@@ -298,6 +299,7 @@ const S = {
   vista: 'inicio',
   alumnos: {}, config: CONFIG_DEFECTO,
   apuntes: {}, notas: {}, asistencia: {}, duelos: {}, incidencias: {},
+  propias: {}, propuestas: {}, extra: {}, borrador: {}, editProp: {},
   bloqueMat: 0, bloquePreg: 1, verResp: {}, tanda: null,
   cursos: null, mapa: {}, preview: null, cargando: false, reroll: {}, parejasPrev: null, modoPareja: 'nivel',
   error: ''
@@ -362,14 +364,17 @@ function escuchaGlobal() {
 function escuchaClase() {
   subsClase.forEach(f => f()); subsClase = [];
   if (!S.user?.profe && !S.user?.clase && !DEMO) return;
-  const c = S.clase; S.apuntes = {}; S.duelos = {}; S.asistencia = {}; S.incidencias = {}; S.notas = {};
+  const c = S.clase; S.apuntes = {}; S.duelos = {}; S.asistencia = {}; S.incidencias = {}; S.notas = {}; S.propias = {}; S.propuestas = {}; S.extra = {};
+  if (PROPUESTAS) subsClase.push(store.on('extra/' + c, v => { S.extra = v || {}; registrarExtra(); render(); }));
   subsClase.push(store.on('apuntes/' + c, v => { S.apuntes = v || {}; render(); }));
   subsClase.push(store.on('duelos/' + c, v => { S.duelos = v || {}; render(); }));
   subsClase.push(store.on('asistencia/' + c, v => { S.asistencia = v || {}; render(); }));
   if (S.user && S.user.profe) {
     subsClase.push(store.on('incidencias/' + c, v => { S.incidencias = v || {}; render(); }));
     subsClase.push(store.on('notas/' + c, v => { S.notas = v || {}; render(); }));
+    if (PROPUESTAS) subsClase.push(store.on('propuestas/' + c, v => { S.propuestas = v || {}; render(); }));
   } else if (S.user) {
+    if (PROPUESTAS) subsClase.push(store.on('propuestas/' + c + '/' + S.user.key, v => { S.propias = v || {}; render(); }));
     subsClase.push(store.on('notas/' + c + '/' + S.user.key, v => { S.notas = { [S.user.key]: v || {} }; render(); }));
   }
 }
@@ -438,10 +443,15 @@ const cuantosFaltan = k => Math.max(0, minBloques() - validados(k).length);
 const nivelDe = (k, c = S.clase) => Number(((S.alumnos[c] || {})[k] || {}).n) || 0; // 0 ordinario · 1 PRA · 2 ACS (solo profesor)
 const ACTIVOS_JUEGO = ['ppt', 'jugando'];
 function preguntadasA(k) { const s = new Set(); vals(S.duelos).forEach(d => vals(d.hist).forEach(h => { const resp = h.preguntador === d.a ? d.b : d.a; if (resp === k) s.add(h.qid); })); return s; }
+// Preguntas del alumnado aprobadas por el profesor (se guardan por clase en extra/)
+function registrarExtra() { Object.entries(S.extra || {}).forEach(([id, q]) => { QMAP[id] = { id, bloque: Number(q.bloque), enunciado: q.enunciado, respuesta: q.respuesta, ideas: Array.isArray(q.ideas) && q.ideas.length ? q.ideas : [q.respuesta], pagina: q.pagina || '', autor: q.autor, deClase: true }; }); }
+const extraDe = (bl, excluir) => Object.keys(S.extra || {}).map(id => QMAP[id]).filter(q => q && bl.includes(q.bloque) && q.autor !== excluir);
+const qOf = id => QMAP[id] || { id, bloque: 0, enunciado: '(pregunta retirada)', respuesta: '—', ideas: ['—'], pagina: '' };
 function bancoDe(k) {
   const n = nivelDe(k), val = validados(k), bl = val.length ? val : TODOS;
   if (n === 2) { const p = BANCO_ACS.filter(q => bl.includes(q.bloque)); return p.length >= 6 ? p : BANCO_ACS; }
   const p = PREG.filter(q => bl.includes(q.bloque));
+  if (n === 0) return p.concat(extraDe(bl, k));
   if (n === 1) { const e = p.filter(q => ESENCIALES.has(q.id)); return e.length >= 6 ? e : p; }
   return p;
 }
@@ -654,23 +664,23 @@ async function guardarAlumnos() { const o = {}; Object.keys(S.preview).forEach(c
 
 // ===================== RENDER =====================
 function render() {
-  if (document.querySelector('#modal .card') || document.querySelector('form[data-upload] input:focus, form[data-upload] button:disabled')) return; // no repintar con una ventana abierta
+  if (document.querySelector('#modal .card') || document.querySelector('form[data-upload] input:focus, form[data-upload] button:disabled, form[data-keep] :focus')) return; // no repintar con una ventana abierta
   const who = document.getElementById('who');
   if (!S.user) { who.innerHTML = ''; document.getElementById('tabs').innerHTML = ''; document.getElementById('main').innerHTML = vistaLogin(); return; }
   who.innerHTML = `<span class="small">${esc(S.user.profe ? 'Profesor' : corto(S.user.nombre))}${S.user.clase ? ' · ' + esc(S.user.clase) : ''}</span><button class="btn sec sm" onclick="salir()">Salir</button>`;
   let tabs;
-  if (S.user.profe) tabs = [['revision', '✅ Apuntes'], ['resultados', '📊 Resultados'], ['asistencia', '🗓️ Asistencia'], ['incid', '⚠️ Incidencias' + (vals(S.incidencias).filter(i => i.estado === 'abierta').length ? ' (' + vals(S.incidencias).filter(i => i.estado === 'abierta').length + ')' : '')], ['parejas', '⚔️ Parejas'], ['pantalla', '📺 Pantalla'], ['liga', '🏆 Liga'], ['materiales', '📚 Materiales'], ['preguntas', '❓ Preguntas'], ['ajustes', '⚙️ Alumnos y jornadas']];
+  if (S.user.profe) tabs = [['revision', '✅ Apuntes'], ['resultados', '📊 Resultados'], ['asistencia', '🗓️ Asistencia'], ['incid', '⚠️ Incidencias' + (vals(S.incidencias).filter(i => i.estado === 'abierta').length ? ' (' + vals(S.incidencias).filter(i => i.estado === 'abierta').length + ')' : '')], ['parejas', '⚔️ Parejas'], ['pantalla', '📺 Pantalla'], ['liga', '🏆 Liga'], ['materiales', '📚 Materiales'], ['preguntas', '❓ Preguntas'], ...(PROPUESTAS ? [['propuestas', '✍️ Propuestas' + (propPendientes().length ? ' (' + propPendientes().length + ')' : '')]] : []), ['ajustes', '⚙️ Alumnos y jornadas']];
   else {
     const dj = S.user.clase && dueloActivoDe(S.user.key);
     if (dj && ACTIVOS_JUEGO.includes(dj.estado)) { tabs = [['duelo', '⚔️ Duelo'], ['reglamento', '📜 Reglamento']]; if (S.vista !== 'reglamento') S.vista = 'duelo'; }
-    else tabs = [['inicio', '🏠 Inicio'], ['materiales', '📚 Materiales'], ['apuntes', '📝 Mis apuntes'], ['preguntas', '❓ Preguntas'], ['duelo', '⚔️ Duelo'], ['liga', '🏆 Liga'], ['reglamento', '📜 Reglamento']];
+    else tabs = [['inicio', '🏠 Inicio'], ['materiales', '📚 Materiales'], ['apuntes', '📝 Mis apuntes'], ['preguntas', '❓ Preguntas'], ['entrenar', '🎯 Entrenar'], ...(PROPUESTAS ? [['proponer', '✍️ Crea preguntas']] : []), ['duelo', '⚔️ Duelo'], ['liga', '🏆 Liga'], ['reglamento', '📜 Reglamento']];
   }
   if (!tabs.find(t => t[0] === S.vista)) S.vista = tabs[0][0];
   const clases = S.user.profe ? `<div class="row" style="margin-bottom:8px">${CLASES.map(c => `<button class="btn ${S.clase === c ? '' : 'sec'} sm" onclick="cambiarClase('${c}')">${c}</button>`).join('')}<span class="small">Jornada activa: ${jornadaActiva()} de ${S.config.numJornadas}</span></div>` : '';
   document.getElementById('tabs').innerHTML = clases + `<div class="tabs">${tabs.map(t => `<button class="${S.vista === t[0] ? 'on' : ''}" onclick="ir('${t[0]}')">${t[1]}</button>`).join('')}</div>`;
   if (S.user.profe && !rosterLoaded && !DEMO) { document.getElementById('main').innerHTML = '<div class="card">Cargando alumnos…</div>'; return; }
   if (!S.user.profe && !S.user.clase) { document.getElementById('main').innerHTML = `<div class="card"><div class="aviso">${rosterLoaded ? 'Tu cuenta no aparece en las listas de esta aplicación. Avisa al profesor.' : 'Consultando las listas de clase…'}</div></div>`; return; }
-  const V = { inicio: vistaInicio, materiales: vistaMateriales, apuntes: vistaApuntes, preguntas: vistaPreguntas, duelo: vistaDuelo, liga: vistaLiga, reglamento: () => `<div class="card doc"><h2>📜 Reglamento de los duelos</h2>${reglamentoHTML()}</div>`, revision: vistaRevision, resultados: vistaResultados, asistencia: vistaAsistencia, incid: vistaIncidencias, ajustes: vistaAjustes, parejas: vistaParejas, pantalla: vistaPantalla };
+  const V = { inicio: vistaInicio, materiales: vistaMateriales, apuntes: vistaApuntes, preguntas: vistaPreguntas, duelo: vistaDuelo, liga: vistaLiga, reglamento: () => `<div class="card doc"><h2>📜 Reglamento de los duelos</h2>${reglamentoHTML()}</div>`, revision: vistaRevision, resultados: vistaResultados, asistencia: vistaAsistencia, incid: vistaIncidencias, ajustes: vistaAjustes, parejas: vistaParejas, pantalla: vistaPantalla, proponer: vistaProponer, propuestas: vistaPropuestas, entrenar: vistaEntrenar };
   document.getElementById('main').innerHTML = (S.error ? `<div class="err">${esc(S.error)}</div>` : '') + V[S.vista]();
 }
 function ir(v) { S.vista = v; render(); }
@@ -711,11 +721,14 @@ function vistaInicio() {
     ${falt.length ? `<p style="margin-top:6px">Te faltan <b>${cuantosFaltan(k)}</b> bloques por validar para poder jugar.</p>` : `<p style="margin-top:6px">✅ Ya puedes jugar los duelos.</p>`}</div>
   <div class="card"><h2>🏆 Mi liga</h2><p>Duelos jugados: <b>${(fila.jugados || []).length}</b></p>
     <p>Victorias ${fila.V || 0} · Derrotas ${fila.D || 0} · <b>${fila.pts || 0} puntos de liga</b></p></div>
+  ${tarjetaEntreno()}
   </div>
   <div class="card"><h2>¿Por dónde voy?</h2><ol class="doc" style="padding-left:20px">
     <li>Mira la infografía del bloque en <b>Materiales</b> y lee la guía de apuntes.</li>
     <li>Haz los apuntes en tu cuaderno y pide revisión en <b>Mis apuntes</b>.</li>
     <li>Cuando estén validados, estudia sus preguntas en <b>Preguntas</b>.</li>
+    <li>Prepárate en <b>Entrenar</b>: duelo contra el Cronista, repaso de fallos y contrarreloj.</li>
+    ${PROPUESTAS ? '<li>Si quieres, inventa tus propias preguntas en <b>Crea preguntas</b>: si el profesor las aprueba, entran en los duelos de tu clase.</li>' : ''}
     <li>${S.config.retoLibre ? 'En las jornadas, reta a tus compañeros desde <b>Liga</b>.' : 'En las jornadas, el profesor forma las parejas: tu duelo aparecerá en <b>Duelo</b>.'}</li></ol></div>`;
 }
 
@@ -770,16 +783,208 @@ function vistaPreguntas() {
   const b = S.bloquePreg, niv = prof ? 0 : nivelDe(S.user.key);
   let qs = (niv === 2 ? BANCO_ACS : PREG).filter(q => q.bloque === b);
   if (niv === 1) qs = qs.filter(q => ESENCIALES.has(q.id)).concat(qs.filter(q => !ESENCIALES.has(q.id)));
+  if (niv === 0) qs = qs.concat(extraDe([b]));
   const lista = S.tanda ? S.tanda.map(id => QMAP[id]).filter(q => q?.bloque === b) : qs;
   const tandaBtn = niv === 1 ? '⭐ Tanda de las importantes' : '🎲 Tanda de 5 al azar';
   return `<div class="card"><h2>❓ Preguntas para estudiar</h2>
   <div class="row" style="margin-bottom:10px">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<button class="btn ${b === n ? '' : 'sec'} sm" ${ok.includes(n) ? '' : 'disabled title="Bloque sin validar"'} onclick="S.bloquePreg=${n};S.tanda=null;render()">${ok.includes(n) ? '' : '🔒'}${n}</button>`).join('')}</div>
   <div class="row" style="margin-bottom:10px"><button class="btn blue sm" onclick="nuevaTanda()">${tandaBtn}</button>${S.tanda ? '<button class="btn sec sm" onclick="S.tanda=null;render()">Ver todas</button>' : ''}<button class="btn sec sm" onclick="S.verResp={};render()">Ocultar todas</button></div>
   <h3>Bloque ${b}. ${esc(BLOQUES[b - 1].t)}</h3>
-  ${lista.map((q, i) => `<div style="border-bottom:1px solid #E5E7EB;padding:10px 0"><b style="color:#1D4E89">${niv === 1 && ESENCIALES.has(q.id) ? '⭐' : (S.tanda ? i + 1 : (niv === 2 ? i + 1 : q.id))}</b> ${esc(q.enunciado)}${q.opciones ? `<div class="small" style="margin-top:4px">${q.opciones.map((o, j) => 'abc'[j] + ') ' + esc(o)).join(' · ')}</div>` : ''}
+  ${lista.map((q, i) => `<div style="border-bottom:1px solid #E5E7EB;padding:10px 0"><b style="color:#1D4E89">${q.deClase ? `<span title="Pregunta creada por la clase">✍️${!prof && q.autor === S.user.key ? ' Tuya' : ''}</span>` : niv === 1 && ESENCIALES.has(q.id) ? '⭐' : (S.tanda ? i + 1 : (niv === 2 ? i + 1 : q.id))}</b> ${esc(q.enunciado)}${q.opciones ? `<div class="small" style="margin-top:4px">${q.opciones.map((o, j) => 'abc'[j] + ') ' + esc(o)).join(' · ')}</div>` : ''}
     <div style="margin-top:6px">${S.verResp[q.id] ? `<div class="sol"><b>Respuesta:</b> ${esc(q.respuesta)}<div class="small" style="margin-top:4px"><b>Ideas mínimas:</b> ${q.ideas.map(esc).join(' · ')}${q.pagina ? ' · Pág. ' + esc(q.pagina) : ''}</div></div>` : `<button class="btn sec sm" onclick="S.verResp['${q.id}']=1;render()">Ver respuesta</button>`}</div></div>`).join('')}</div>`;
 }
-function nuevaTanda() { const niv = S.user.profe ? 0 : nivelDe(S.user.key); let p = (niv === 2 ? BANCO_ACS : PREG).filter(q => q.bloque === S.bloquePreg); if (niv === 1) { const e = p.filter(q => ESENCIALES.has(q.id)); if (e.length >= 3) p = e; } S.tanda = barajar(p.map(q => q.id), Math.random()).slice(0, 5); S.verResp = {}; render(); }
+function nuevaTanda() { const niv = S.user.profe ? 0 : nivelDe(S.user.key); let p = (niv === 2 ? BANCO_ACS : PREG).filter(q => q.bloque === S.bloquePreg); if (niv === 0) p = p.concat(extraDe([S.bloquePreg])); if (niv === 1) { const e = p.filter(q => ESENCIALES.has(q.id)); if (e.length >= 3) p = e; } S.tanda = barajar(p.map(q => q.id), Math.random()).slice(0, 5); S.verResp = {}; render(); }
+
+// ---------- Entrenamiento (alumno) ----------
+// El progreso de entrenamiento se guarda en este navegador y no cuenta para la nota.
+const RIVAL = { nombre: 'Martín el Cronista', cara: '📜', acierto: 0.65,
+  frases: { inicio: ['He leído todas las crónicas de la ciudad. ¿Te atreves?', 'Los gremios me deben favores… y las preguntas me las sé todas.', 'Afila la memoria, que hoy no perdono.'],
+    gana: ['¡Ja! La crónica dirá que ganó el Cronista.', 'Vuelve a tus apuntes y búscame otra vez.'],
+    pierde: ['¡Por todos los santos patrones! Me has vencido.', 'Lo apuntaré en mi crónica: hoy ganaste tú.'],
+    empate: ['Tablas. Ni la peste nos separa.'] } };
+const MARCAS = { si: 1, medio: 0.5, no: 0 };
+const entKey = () => 'duelosEnt_' + (S.user ? S.user.key : 'x');
+function entLeer() { try { return JSON.parse(localStorage.getItem(entKey()) || '{}') || {}; } catch (e) { return {}; } }
+function entGuardar(o) { try { localStorage.setItem(entKey(), JSON.stringify(o)); } catch (e) { } }
+const azar = a => a[Math.floor(Math.random() * a.length)];
+function estudioDe() {
+  const prof = S.user.profe, niv = prof ? 0 : nivelDe(S.user.key), ok = prof ? TODOS : validados(S.user.key);
+  let qs = (niv === 2 ? BANCO_ACS : PREG).filter(q => ok.includes(q.bloque));
+  if (niv === 1) { const e = qs.filter(q => ESENCIALES.has(q.id)); if (e.length >= 6) qs = e; }
+  if (niv === 0 && PROPUESTAS) qs = qs.concat(extraDe(ok));
+  return { qs, ok };
+}
+const dominada = (m, id) => (m[id] || {}).u === 'si';
+const fallada = (m, id) => ['no', 'medio'].includes((m[id] || {}).u);
+function tarjetaEntreno() {
+  const { qs } = estudioDe(); if (!qs.length) return '';
+  const m = entLeer(), dom = qs.filter(q => dominada(m, q.id)).length, pct = Math.round(100 * dom / qs.length);
+  return `<div class="card"><h2>🎯 Entrenamiento</h2><p>Dominas <b>${dom} de ${qs.length}</b> preguntas</p>
+    <div style="background:#E5E7EB;border-radius:8px;height:12px;margin:6px 0"><div style="width:${pct}%;background:#2E7D4F;height:12px;border-radius:8px"></div></div>
+    <button class="btn sm" onclick="ir('entrenar')">Entrenar ahora</button></div>`;
+}
+function vistaEntrenar() {
+  if (S.ent) return vistaEntSesion();
+  const { qs, ok } = estudioDe();
+  if (!qs.length) return `<div class="card"><h2>🎯 Entrenar</h2><p>Todavía no tienes bloques validados. Cuando el profesor valide tus apuntes podrás entrenar sus preguntas aquí.</p></div>`;
+  const m = entLeer(), fallos = qs.filter(q => fallada(m, q.id)).length;
+  const barras = ok.map(b => { const t = qs.filter(q => q.bloque === b); if (!t.length) return ''; const d = t.filter(q => dominada(m, q.id)).length, pc = Math.round(100 * d / t.length);
+    return `<div style="display:grid;grid-template-columns:2.2rem 1fr 3.5rem;gap:8px;align-items:center;margin:5px 0"><b>B${b}</b><div style="background:#E5E7EB;border-radius:8px;height:12px" title="${esc(BLOQUES[b - 1].t)}"><div style="width:${pc}%;background:${pc === 100 ? '#2E7D4F' : '#1D4E89'};height:12px;border-radius:8px"></div></div><span class="small">${d}/${t.length}</span></div>`; }).join('');
+  const rec = entLeer()._record || 0;
+  return `<div class="card"><h2>🎯 Entrena para los duelos</h2>
+  <p class="small" style="margin-bottom:10px">Como en un duelo de verdad: lee la pregunta, <b>responde en voz alta o en tu cabeza</b>, mira la solución y sé sincero al marcar cómo te ha ido. Solo tú ves esto y <b>no cuenta para la nota</b>.</p>
+  <div class="grid2">
+    <div class="card" style="background:#F9FAFB"><h3>⚔️ Duelo contra el Cronista</h3><p class="small">${RIVAL.cara} <i>${esc(RIVAL.nombre)}</i> te reta: 6 preguntas por cabeza. ¿Quién sabe más del Tema 6?</p><button class="btn" style="margin-top:8px" onclick="entEmpezar('duelo')">¡Al duelo!</button></div>
+    <div class="card" style="background:#F9FAFB"><h3>🔁 Mis fallos</h3><p class="small">Las preguntas que marcaste como «No la sabía» o «A medias». Tienes <b>${fallos}</b>.</p><button class="btn ${fallos ? '' : 'sec'}" style="margin-top:8px" ${fallos ? '' : 'disabled'} onclick="entEmpezar('fallos')">Repasar fallos</button></div>
+    <div class="card" style="background:#F9FAFB"><h3>⏱️ Contrarreloj</h3><p class="small">60 segundos: ¿cuántas sabes? Tu récord: <b>${rec}</b>.</p><button class="btn" style="margin-top:8px" onclick="entEmpezar('reloj')">¡Empieza!</button></div>
+  </div></div>
+  <div class="card"><h2>📈 Lo que ya dominas</h2><p class="small" style="margin-bottom:6px">Una pregunta está dominada cuando la última vez la marcaste como «La sabía».</p>${barras}
+  <p style="margin-top:10px"><button class="btn sec sm" onclick="if(confirm('¿Borrar tu progreso de entrenamiento en este dispositivo?')){localStorage.removeItem(entKey());render()}">Reiniciar mi progreso</button></p></div>`;
+}
+function entEmpezar(modo) {
+  const { qs } = estudioDe(), m = entLeer();
+  let cola;
+  if (modo === 'fallos') cola = barajar(qs.filter(q => fallada(m, q.id)).map(q => q.id), Math.random());
+  else {
+    // primero las falladas y las nunca vistas; después el resto
+    const peso = q => fallada(m, q.id) ? 0 : !m[q.id] ? 1 : 2;
+    cola = barajar(qs.map(q => q.id), Math.random()).sort((a, b) => peso(QMAP[a]) - peso(QMAP[b]));
+    if (modo === 'duelo') cola = barajar(cola.slice(0, Math.max(6, Math.ceil(cola.length / 3))), Math.random()).slice(0, 6);
+  }
+  if (!cola.length) { toast('No hay preguntas para este modo.'); return; }
+  S.ent = { modo, cola, i: 0, ver: false, res: [], rival: modo === 'duelo' ? cola.map(() => Math.random() < RIVAL.acierto ? 1 : (Math.random() < .5 ? 0.5 : 0)) : [], fin: false, frase: azar(RIVAL.frases.inicio), hasta: modo === 'reloj' ? Date.now() + 60000 : 0 };
+  if (modo === 'reloj') entReloj();
+  render();
+}
+let entTimer = null;
+function entReloj() {
+  clearInterval(entTimer);
+  entTimer = setInterval(() => {
+    if (!S.ent || S.ent.modo !== 'reloj' || S.ent.fin) { clearInterval(entTimer); return; }
+    const r = Math.max(0, Math.ceil((S.ent.hasta - Date.now()) / 1000)); const el = document.getElementById('entT'); if (el) el.textContent = r + ' s';
+    if (r <= 0) { clearInterval(entTimer); entFin(); }
+  }, 250);
+}
+function entMarcar(v) {
+  const e = S.ent; if (!e || e.fin) return;
+  const id = e.cola[e.i], m = entLeer(), x = m[id] || { si: 0, no: 0 };
+  x.u = v; if (v === 'si') x.si = (x.si || 0) + 1; else x.no = (x.no || 0) + 1; m[id] = x; entGuardar(m);
+  e.res.push({ id, v }); e.i++; e.ver = false;
+  if (e.modo === 'reloj' && e.i >= e.cola.length) { e.cola = e.cola.concat(barajar(e.cola, Math.random())); }
+  if (e.i >= e.cola.length || (e.modo === 'reloj' && Date.now() >= e.hasta)) { entFin(); return; }
+  render();
+}
+function entFin() {
+  const e = S.ent; if (!e) return; e.fin = true; clearInterval(entTimer);
+  if (e.modo === 'reloj') { const n = e.res.filter(r => r.v === 'si').length, m = entLeer(); if (n > (m._record || 0)) { m._record = n; entGuardar(m); e.record = true; } }
+  render();
+}
+function entSalir() { clearInterval(entTimer); S.ent = null; render(); }
+const puntos = arr => arr.reduce((a, b) => a + b, 0);
+const fmtP = n => String(n).replace('.', ',');
+function vistaEntSesion() {
+  const e = S.ent;
+  if (e.fin) {
+    const yo = puntos(e.res.map(r => MARCAS[r.v])), el = puntos(e.rival.slice(0, e.res.length));
+    const sabia = e.res.filter(r => r.v === 'si').length, fallos = e.res.filter(r => r.v !== 'si');
+    let cab;
+    if (e.modo === 'duelo') { const res = yo > el ? 'pierde' : yo < el ? 'gana' : 'empate';
+      cab = `<div class="enun" style="text-align:center">${res === 'pierde' ? '🏆 ¡Has ganado!' : res === 'gana' ? '😤 Gana el Cronista' : '🤝 Empate'}</div><p style="text-align:center;font-size:1.3rem"><b>Tú ${fmtP(yo)}</b> · ${RIVAL.cara} ${fmtP(el)}</p><p style="text-align:center"><i>«${esc(azar(RIVAL.frases[res]))}»</i></p>`; }
+    else if (e.modo === 'reloj') cab = `<div class="enun" style="text-align:center">⏱️ ¡Tiempo!</div><p style="text-align:center;font-size:1.3rem">Sabías <b>${sabia}</b> de ${e.res.length}${e.record ? ' · 🎉 ¡Nuevo récord!' : ''}</p>`;
+    else cab = `<div class="enun" style="text-align:center">🔁 Repaso terminado</div><p style="text-align:center;font-size:1.3rem">Ahora sabes <b>${sabia}</b> de ${e.res.length}</p>`;
+    return `<div class="card">${cab}
+      ${fallos.length ? `<h3 style="margin-top:12px">Para repasar</h3>${fallos.map(r => { const q = qOf(r.id); return `<div style="border-bottom:1px solid #E5E7EB;padding:8px 0"><span class="small">Bloque ${q.bloque}</span><div><b>${esc(q.enunciado)}</b></div><div class="small" style="color:#166534">${esc(q.respuesta)}</div></div>`; }).join('')}` : '<p style="text-align:center">¡Todo perfecto! 💪</p>'}
+      <div class="row" style="margin-top:12px;justify-content:center"><button class="btn" onclick="entEmpezar('${e.modo}')">Otra vez</button><button class="btn sec" onclick="entSalir()">Volver</button></div></div>`;
+  }
+  const q = qOf(e.cola[e.i]);
+  const top = e.modo === 'duelo'
+    ? `<div class="row" style="justify-content:space-between"><b>Pregunta ${e.i + 1} de ${e.cola.length}</b><span>Tú <b>${fmtP(puntos(e.res.map(r => MARCAS[r.v])))}</b> · ${RIVAL.cara} <b>${fmtP(puntos(e.rival.slice(0, e.i)))}</b></span></div>${e.i === 0 && !e.ver ? `<p class="small" style="margin-top:6px">${RIVAL.cara} <i>«${esc(e.frase)}»</i></p>` : ''}`
+    : e.modo === 'reloj' ? `<div class="row" style="justify-content:space-between"><b>⏱️ <span id="entT">${Math.max(0, Math.ceil((e.hasta - Date.now()) / 1000))} s</span></b><span>Sabías: <b>${e.res.filter(r => r.v === 'si').length}</b></span></div>`
+    : `<div class="row" style="justify-content:space-between"><b>🔁 Fallo ${e.i + 1} de ${e.cola.length}</b></div>`;
+  const ultimoRival = e.modo === 'duelo' && e.i > 0 && !e.ver ? `<p class="small">${RIVAL.cara} En su turno, el Cronista ${e.rival[e.i - 1] === 1 ? 'acertó ✅' : e.rival[e.i - 1] === 0.5 ? 'acertó a medias 🤏' : 'falló ❌'}.</p>` : '';
+  return `<div class="card">${top}${ultimoRival}
+    <div class="small" style="margin-top:10px">Bloque ${q.bloque}. ${esc((BLOQUES[q.bloque - 1] || {}).t || '')}${q.deClase ? ' · ✍️ de la clase' : ''}</div>
+    <div class="enun">${esc(q.enunciado)}</div>
+    ${q.opciones ? `<div class="band" style="background:#F3F4F6">${q.opciones.map((o, i) => `<div style="margin:4px 0"><b>${'abc'[i]})</b> ${esc(o)}</div>`).join('')}</div>` : ''}
+    ${e.ver ? `<div class="sol"><b>Respuesta:</b> ${esc(q.respuesta)}<div style="margin-top:6px"><b>Ideas mínimas:</b> ${q.ideas.map(esc).join(' · ')}</div>${q.pagina ? `<div class="small">Libro, pág. ${esc(q.pagina)}</div>` : ''}</div>
+      <p style="text-align:center;margin:8px 0"><b>¿Cómo te ha ido?</b></p>
+      <div class="row" style="justify-content:center"><button class="btn" onclick="entMarcar('si')">✅ La sabía</button><button class="btn blue" onclick="entMarcar('medio')">🤏 A medias</button><button class="btn red" onclick="entMarcar('no')">❌ No la sabía</button></div>`
+    : `<p class="small" style="text-align:center;margin:8px 0">Contesta en voz alta o en tu cabeza${q.ideas.length > 1 ? ` (la respuesta tiene ${q.ideas.length} ideas)` : ''} y después mira la solución.</p>
+      <div class="row" style="justify-content:center"><button class="btn big" style="max-width:320px" onclick="S.ent.ver=true;render()">👀 Ver respuesta</button></div>`}
+    <p style="margin-top:14px;text-align:right"><button class="btn sec sm" onclick="${e.modo === 'duelo' || e.modo === 'reloj' ? 'entFin()' : 'entSalir()'}">Terminar</button></p></div>`;
+}
+
+// ---------- Preguntas creadas por el alumnado ----------
+const MAX_PEND = 3;
+const estadoProp = e => e === 'aprobada' ? '<span class="pill p-val">Aprobada · ya está en los duelos</span>' : e === 'rechazada' ? '<span class="pill p-rev">No aprobada</span>' : '<span class="pill p-pend">Pendiente de revisión</span>';
+function propPendientes() { return Object.entries(S.propuestas || {}).flatMap(([k, o]) => Object.entries(o || {}).filter(([, p]) => p && p.estado === 'pendiente').map(([id, p]) => ({ k, id, ...p }))).sort((a, b) => (a.ts || 0) - (b.ts || 0)); }
+function vistaProponer() {
+  const mias = Object.entries(S.propias || {}).map(([id, p]) => ({ id, ...p })).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+  const pend = mias.filter(p => p.estado === 'pendiente').length, b = S.borrador;
+  const lleno = pend >= MAX_PEND;
+  return `<div class="card"><h2>✍️ Crea tus preguntas</h2>
+  <p class="small" style="margin-bottom:10px">Inventa preguntas sobre el Tema 6 a partir de tus apuntes. El profesor las revisa y, si las aprueba, <b>entran en los duelos de tu clase</b> (a ti no te tocarán). Una buena pregunta tiene una sola respuesta clara y se puede comprobar en el libro.</p>
+  ${lleno ? `<div class="aviso">Tienes ${pend} preguntas pendientes de revisión. Espera a que el profesor las revise para enviar más.</div>` : `<form data-keep onsubmit="event.preventDefault();enviarPropuesta(this)" style="display:grid;gap:10px">
+    <label>Bloque<br><select name="bloque" required onchange="S.borrador.bloque=this.value"><option value="">Elige el bloque…</option>${BLOQUES.map(x => `<option value="${x.n}" ${String(b.bloque) === String(x.n) ? 'selected' : ''}>${x.n}. ${esc(x.t)}</option>`).join('')}</select></label>
+    <label>Pregunta<br><textarea name="enunciado" rows="2" maxlength="300" required style="width:100%" placeholder="Ej.: ¿Qué era una lonja?" oninput="S.borrador.enunciado=this.value">${esc(b.enunciado || '')}</textarea></label>
+    <label>Respuesta correcta<br><textarea name="respuesta" rows="2" maxlength="500" required style="width:100%" oninput="S.borrador.respuesta=this.value">${esc(b.respuesta || '')}</textarea></label>
+    <label>Ideas mínimas para darla por buena <span class="small">(opcional, una por línea)</span><br><textarea name="ideas" rows="2" maxlength="300" style="width:100%" oninput="S.borrador.ideas=this.value">${esc(b.ideas || '')}</textarea></label>
+    <div><button class="btn">📨 Enviar al profesor</button></div></form>`}</div>
+  <div class="card"><h2>Mis preguntas</h2>${mias.length ? mias.map(p => `<div style="border-bottom:1px solid #E5E7EB;padding:10px 0"><div class="row" style="justify-content:space-between"><span class="small">Bloque ${esc(p.bloque)}</span>${estadoProp(p.estado)}</div>
+    <div style="margin-top:4px"><b>${esc(p.enunciado)}</b></div><div class="small" style="margin-top:2px">Respuesta: ${esc(p.respuesta)}</div>
+    ${p.nota ? `<div class="small" style="margin-top:4px">✏️ ${esc(p.nota)}</div>` : ''}
+    ${p.estado === 'pendiente' ? `<button class="btn sec sm" style="margin-top:6px" onclick="borrarPropuesta('${p.id}')">Retirar</button>` : ''}</div>`).join('') : '<p class="small">Todavía no has enviado ninguna.</p>'}</div>`;
+}
+async function enviarPropuesta(form) {
+  const f = new FormData(form), bloque = Number(f.get('bloque')), enunciado = String(f.get('enunciado') || '').trim(), respuesta = String(f.get('respuesta') || '').trim(), ideas = String(f.get('ideas') || '').trim();
+  if (!bloque || enunciado.length < 10 || respuesta.length < 2) { toast('Completa el bloque, la pregunta y la respuesta.'); return; }
+  if (Object.values(S.propias || {}).filter(p => p.estado === 'pendiente').length >= MAX_PEND) { toast('Ya tienes ' + MAX_PEND + ' preguntas pendientes.'); return; }
+  const btn = form.querySelector('button'); btn.disabled = true;
+  try {
+    await store.push(`propuestas/${S.user.clase}/${S.user.key}`, { bloque, enunciado, respuesta, ideas, estado: 'pendiente', ts: Date.now() });
+    S.borrador = {}; document.activeElement && document.activeElement.blur(); toast('¡Pregunta enviada! El profesor la revisará.');
+  } catch (e) { toast('No se pudo enviar: ' + e.message); }
+  finally { btn.disabled = false; render(); }
+}
+async function borrarPropuesta(id) { if (!confirm('¿Retirar esta pregunta?')) return; await store.set(`propuestas/${S.user.clase}/${S.user.key}/${id}`, null); }
+function vistaPropuestas() {
+  const pend = propPendientes();
+  const hechas = Object.entries(S.propuestas || {}).flatMap(([k, o]) => Object.entries(o || {}).filter(([, p]) => p && p.estado !== 'pendiente').map(([id, p]) => ({ k, id, ...p }))).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+  const enBanco = Object.keys(S.extra || {}).length;
+  return `<div class="card"><h2>✍️ Preguntas del alumnado · ${S.clase}</h2>
+  <p class="small" style="margin-bottom:10px">Puedes retocar el texto antes de aprobar. Las aprobadas entran en el banco de duelos de ${S.clase} (nunca le tocan a quien la escribió) y aparecen en <b>Preguntas</b> con ✍️. Ahora hay <b>${enBanco}</b> en el banco.</p>
+  ${pend.length ? pend.map(p => `<form data-keep class="card" style="background:#F9FAFB" onsubmit="event.preventDefault()">
+    <div class="row" style="justify-content:space-between"><b>${esc(corto(nombreDe(p.k)))}</b><span class="small">Bloque ${esc(p.bloque)}. ${esc((BLOQUES[p.bloque - 1] || {}).t || '')}</span></div>
+    <label class="small">Pregunta<br><textarea name="enunciado" rows="2" style="width:100%">${esc(p.enunciado)}</textarea></label>
+    <label class="small">Respuesta<br><textarea name="respuesta" rows="2" style="width:100%">${esc(p.respuesta)}</textarea></label>
+    <label class="small">Ideas mínimas (una por línea)<br><textarea name="ideas" rows="2" style="width:100%">${esc(p.ideas || '')}</textarea></label>
+    <label class="small">Comentario para el alumno (opcional)<br><input name="nota" style="width:100%"></label>
+    <div class="row" style="margin-top:8px"><button type="button" class="btn sm" onclick="aprobarPropuesta('${p.k}','${p.id}',this.form)">✅ Aprobar</button><button type="button" class="btn red sm" onclick="rechazarPropuesta('${p.k}','${p.id}',this.form)">✖ No aprobar</button></div></form>`).join('') : '<p>No hay preguntas pendientes de revisión.</p>'}</div>
+  ${hechas.length ? `<div class="card"><h2>Revisadas</h2><table><tr><th>Alumno</th><th>B</th><th>Pregunta</th><th>Estado</th><th></th></tr>${hechas.map(p => `<tr><td style="white-space:nowrap">${esc(corto(nombreDe(p.k)))}</td><td>${esc(p.bloque)}</td><td>${esc(p.enunciado)}</td><td>${estadoProp(p.estado)}</td><td>${p.estado === 'aprobada' && p.extraId && S.extra[p.extraId] ? `<button class="btn sec sm" onclick="retirarExtra('${p.k}','${p.id}','${p.extraId}')">Quitar del banco</button>` : ''}</td></tr>`).join('')}</table></div>` : ''}`;
+}
+async function aprobarPropuesta(k, id, form) {
+  const f = new FormData(form), enunciado = String(f.get('enunciado') || '').trim(), respuesta = String(f.get('respuesta') || '').trim(), nota = String(f.get('nota') || '').trim();
+  const ideas = String(f.get('ideas') || '').split('\n').map(t => t.trim()).filter(Boolean);
+  if (!enunciado || !respuesta) { toast('Falta la pregunta o la respuesta.'); return; }
+  const p = (S.propuestas[k] || {})[id]; if (!p) return;
+  const extraId = 'A' + id.replace(/[^A-Za-z0-9_-]/g, '');
+  document.activeElement && document.activeElement.blur();
+  await store.update({
+    [`extra/${S.clase}/${extraId}`]: { bloque: Number(p.bloque), enunciado, respuesta, ideas: ideas.length ? ideas : [respuesta], autor: k, ts: Date.now() },
+    [`propuestas/${S.clase}/${k}/${id}`]: { ...p, enunciado, respuesta, ideas: ideas.join('\n'), estado: 'aprobada', nota: nota || null, extraId, revisada: Date.now() }
+  });
+  toast('Pregunta aprobada y añadida al banco de ' + S.clase);
+}
+async function rechazarPropuesta(k, id, form) {
+  const nota = String(new FormData(form).get('nota') || '').trim();
+  document.activeElement && document.activeElement.blur();
+  await store.update({ [`propuestas/${S.clase}/${k}/${id}/estado`]: 'rechazada', [`propuestas/${S.clase}/${k}/${id}/nota`]: nota || null, [`propuestas/${S.clase}/${k}/${id}/revisada`]: Date.now() });
+  toast('Pregunta marcada como no aprobada');
+}
+async function retirarExtra(k, id, extraId) {
+  if (!confirm('¿Quitar esta pregunta del banco de duelos?')) return;
+  await store.update({ [`extra/${S.clase}/${extraId}`]: null, [`propuestas/${S.clase}/${k}/${id}/estado`]: 'rechazada', [`propuestas/${S.clase}/${k}/${id}/nota`]: 'Retirada del banco por el profesor.' });
+}
 
 // ---------- Duelo ----------
 function vistaDuelo() {
@@ -816,7 +1021,7 @@ function vistaDuelo() {
       <button class="btn sec sm" onclick="S.reroll['${rk}']=(S.reroll['${rk}']||0)+1;render()">🔄 Otras preguntas</button>`;
     } else cuerpo = `<p style="font-size:1.1rem">⏳ <b>${esc(preg)}</b> está eligiendo una pregunta para ti. Cierra el libro y prepárate.</p>`;
   } else {
-    const q = QMAP[ron.qid];
+    const q = qOf(ron.qid);
     cuerpo = `<div class="small">Bloque ${q.bloque} · pregunta ${esc(preg)}, responde ${esc(resp)}</div><div class="enun">${esc(q.enunciado)}</div>`;
     if (!soyPreg && ron.fase === 'responder' && q.opciones) cuerpo += `<div class="band" style="background:#F3F4F6"><div class="small" style="margin-bottom:6px">Piensa en cuál es:</div>${q.opciones.map((o, i) => `<div style="font-size:1.1rem;margin:4px 0"><b>${'abc'[i]})</b> ${esc(o)}</div>`).join('')}</div>`;
     if (ron.fase === 'responder') {
@@ -923,7 +1128,7 @@ function vistaIncidencias() {
   return `<div class="card"><h2>⚠️ Incidencias · ${S.clase}</h2>${inc.length ? '' : '<p>No hay incidencias.</p>'}
   ${inc.map(i => { const d = S.duelos[i.duelo] || {}; const ns = (i.duelo || '').split('|').map(k => corto(nombreDe(k))).join(' vs ');
     return `<div style="border:2px solid ${i.estado === 'abierta' ? '#FACC15' : '#E5E7EB'};border-radius:10px;padding:10px;margin-bottom:8px"><b>${esc(ns)}</b> · ${new Date(i.ts).toLocaleString('es-ES')} · ${i.estado === 'abierta' ? '<span class="pill p-rev">Abierta</span>' : '<span class="pill p-val">Resuelta</span>'}
-    ${i.tipo === 'pregunta' ? `<p>Pregunta ${i.qid} anulada: no se pusieron de acuerdo (${Object.entries(i.votos || {}).map(([k, v]) => esc(corto(nombreDe(k))) + ': ' + ({ resp: 'acertó quien respondía', preg: 'acertó quien preguntaba', ninguno: 'fallaron los dos' })[v]).join(' · ')}).</p><p class="small">${esc(QMAP[i.qid].enunciado)}</p>` : `<p>Desacuerdo con el resultado final (${d.marcador ? Object.entries(d.marcador).map(([k, v]) => esc(corto(nombreDe(k))) + ' ' + v).join(' – ') : ''}). Motivo: ${esc(i.motivo || '—')}</p>`}
+    ${i.tipo === 'pregunta' ? `<p>Pregunta ${i.qid} anulada: no se pusieron de acuerdo (${Object.entries(i.votos || {}).map(([k, v]) => esc(corto(nombreDe(k))) + ': ' + ({ resp: 'acertó quien respondía', preg: 'acertó quien preguntaba', ninguno: 'fallaron los dos' })[v]).join(' · ')}).</p><p class="small">${esc(qOf(i.qid).enunciado)}</p>` : `<p>Desacuerdo con el resultado final (${d.marcador ? Object.entries(d.marcador).map(([k, v]) => esc(corto(nombreDe(k))) + ' ' + v).join(' – ') : ''}). Motivo: ${esc(i.motivo || '—')}</p>`}
     <div class="row">${i.tipo === 'resultado' && d.estado === 'revision' ? `<button class="btn sm" onclick="validarResultado('${i.duelo}');resolverIncidencia('${i.id}')">Validar resultado</button><button class="btn red sm" onclick="anularDuelo('${i.duelo}');resolverIncidencia('${i.id}')">Anular duelo (se repite)</button>` : ''}
     ${i.estado === 'abierta' ? `<button class="btn sec sm" onclick="resolverIncidencia('${i.id}')">Marcar como resuelta</button>` : ''}</div></div>`; }).join('')}</div>`;
 }
