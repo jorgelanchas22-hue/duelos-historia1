@@ -311,14 +311,7 @@ function arrancar() {
   store = FireStore(firebase.app('duelos-aula').database());
   firebase.app('duelos-aula').auth().onAuthStateChanged(async u => {
     if (!u) { S.user = null; stopListeners(); render(); return; }
-    if (u.isAnonymous) {
-      try {
-        const link = await store.get('vinculos/' + u.uid);
-        const info = link && await store.get('codigos/' + link.codigo);
-        if (info && CLASES.includes(info.clase) && info.key) enterCodeStudent(info);
-      } catch (e) { toast('No se pudo recuperar el acceso por código.'); }
-      render(); return;
-    }
+    if (u.isAnonymous) { await firebase.app('duelos-aula').auth().signOut(); return; } // ya no se entra con código
     const email = (u.email || '').toLowerCase();
     if (u.emailVerified && [PROFESOR, 'jorgelanchas22@gmail.com'].includes(email)) { S.user = { email, key: keyOf(email), nombre: 'Profesor', profe: true }; escuchaGlobal(); render(); return; }
     if (!email.endsWith(DOMINIO)) { S.error = 'Entra con tu cuenta del colegio (' + DOMINIO + ').'; await firebase.app('duelos-aula').auth().signOut(); render(); return; }
@@ -393,7 +386,7 @@ async function entrarGoogle() {
     const messages = {
       'auth/popup-closed-by-user': 'Se cerró la ventana de Google. Puedes volver a intentarlo.',
       'auth/cancelled-popup-request': 'Cierra las otras ventanas de acceso de Google y vuelve a pulsar una vez.',
-      'auth/popup-blocked': 'El navegador ha bloqueado la ventana de Google. Permítela para esta página o entra con tu código.'
+      'auth/popup-blocked': 'El navegador ha bloqueado la ventana de Google. Permítela para esta página y vuelve a pulsar.'
     };
     S.error = messages[e.code] || 'No se pudo iniciar sesión: ' + e.message;
   } finally {
@@ -694,9 +687,7 @@ function vistaLogin() {
   }
   return `<div class="card" style="text-align:center;padding:30px"><h2>Entra con tu cuenta del colegio</h2><p class="small" style="margin-bottom:14px">Usa tu correo @triana.salesianos.edu</p>
     ${S.error ? `<div class="err">${esc(S.error)}</div>` : ''}<button class="btn big" style="max-width:360px" onclick="entrarGoogle()" ${googlePending ? 'disabled' : ''}>${googlePending ? 'Abriendo Google…' : '🔐 Entrar con Google'}</button></div>
-    <div class="card"><h2>Entra con tu código individual</h2><form class="row" onsubmit="event.preventDefault();entrarCodigo(this)">
-    <label>Grupo <select name="grupo">${CLASES.map(c=>`<option>${c}</option>`).join('')}</select></label>
-    <label>Código <input name="codigo" autocomplete="off" maxlength="8" required></label><button class="btn">Entrar</button></form></div>`;
+`;
 }
 
 // ---------- Inicio (alumno) ----------
@@ -1046,7 +1037,7 @@ function vistaAjustes() {
     <label>Alumno de ${S.clase} <select name="alumno" required><option value="">Selecciona un alumno</option>${alumnosDe(S.clase).filter(a=>!a.email).map(a=>`<option value="${esc(a.key)}">${esc(a.nombre)}</option>`).join('')}</select></label>
     <label>Correo escolar <input type="email" name="correo" required></label>
     <button class="btn sec sm">Vincular correo</button></form>`}
-  ${DEMO ? '' : '<button class="btn sec sm" onclick="descargarCodigos(this)">Descargar códigos del grupo seleccionado</button>'}</div>`;
+</div>`;
 }
 async function vincularCorreo(form) {
   const clase = S.clase;
