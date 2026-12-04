@@ -685,7 +685,16 @@ function vistaLogin() {
       <button class="btn blue" id="demo-profe" onclick="entrarDemo(null,'profe')">Profesor</button></div>
       <p style="margin-top:12px"><button class="btn red sm" onclick="if(confirm('¿Borrar todos los datos de prueba?')){store.reset();}">Borrar datos de prueba</button></p></div>`;
   }
-  return `<div class="card" style="text-align:center;padding:30px"><h2>Entra con tu cuenta del colegio</h2><p class="small" style="margin-bottom:14px">Usa tu correo @triana.salesianos.edu</p>
+  return `<div class="card intro"><h2>👋 ¿De qué va esto?</h2>
+    <p>En esta app vas a preparar el <b>Tema 6</b>, dividido en <b>10 bloques</b>, y a ponerlo a prueba en <b>duelos de preguntas</b> contra tus compañeros.</p>
+    <ol class="doc" style="padding-left:20px;margin:8px 0">
+      <li>📚 <b>Estudia</b> cada bloque con los materiales.</li>
+      <li>📝 <b>Haz tus apuntes</b> en el cuaderno y pide al profesor que te los valide.</li>
+      <li>❓ <b>Repasa</b> las preguntas de los bloques que tengas validados.</li>
+      <li>⚔️ <b>Juega los duelos</b> en las jornadas y suma puntos en la liga.</li>
+    </ol>
+    <p class="small">Tu nota sale de tres cosas: los apuntes, los aciertos y tu participación. Ganar o perder en la liga <b>no cuenta</b> en la nota.</p></div>
+  <div class="card" style="text-align:center;padding:30px"><h2>Entra con tu cuenta del colegio</h2><p class="small" style="margin-bottom:14px">Usa tu correo @triana.salesianos.edu</p>
     ${S.error ? `<div class="err">${esc(S.error)}</div>` : ''}<button class="btn big" style="max-width:360px" onclick="entrarGoogle()" ${googlePending ? 'disabled' : ''}>${googlePending ? 'Abriendo Google…' : '🔐 Entrar con Google'}</button></div>
 `;
 }
