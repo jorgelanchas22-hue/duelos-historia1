@@ -307,9 +307,20 @@ function escuchaGlobal() {
     rosterLoaded = true;
     S.alumnos = v || {};
     if (S.user && !S.user.profe) {
-      const c = CLASES.find(c => S.alumnos[c]?.[S.user.key]);
-      if (c) { S.user.clase = c; S.user.nombre = S.alumnos[c][S.user.key].nombre; if (S.clase !== c || !subsClase.length) { S.clase = c; escuchaClase(); } }
-      else { S.user.clase = null; escuchaClase(); }
+      const account = S.user.email;
+      const matches = CLASES.flatMap(clase => Object.entries(S.alumnos[clase] || {})
+        .filter(([key, alumno]) => account ? alumno.email?.toLowerCase() === account : key === S.user.key && clase === S.clase)
+        .map(([key, alumno]) => ({ clase, key, alumno })));
+      const match = matches.length === 1 ? matches[0] : null;
+      if (match) {
+        const restart = S.clase !== match.clase || S.user.key !== match.key || !subsClase.length;
+        Object.assign(S.user, { clase: match.clase, key: match.key, nombre: match.alumno.nombre });
+        S.clase = match.clase;
+        if (restart) escuchaClase();
+      } else {
+        S.user.clase = null;
+        escuchaClase();
+      }
     }
     render();
   }));
@@ -857,7 +868,33 @@ function vistaAjustes() {
   <button class="btn sec sm" style="margin-top:8px" onclick="nuevaJornada()">➕ Añadir jornada</button></div>
   <div class="card"><h2>👥 Alumnos (desde Classroom)</h2><table>${CLASES.map(c => `<tr><td>${c}</td><td>${Object.keys(S.alumnos[c] || {}).length} alumnos</td></tr>`).join('')}</table><div style="margin-top:10px">${cls}</div>
   <p class="small" style="margin-top:8px">Se guarda nombre y correo del colegio de cada alumno para que entre con su cuenta.</p>
+  ${DEMO ? '' : `<form class="row" onsubmit="event.preventDefault();vincularCorreo(this)">
+    <label>Alumno de ${S.clase} <select name="alumno" required><option value="">Selecciona un alumno</option>${alumnosDe(S.clase).filter(a=>!a.email).map(a=>`<option value="${esc(a.key)}">${esc(a.nombre)}</option>`).join('')}</select></label>
+    <label>Correo escolar <input type="email" name="correo" required></label>
+    <button class="btn sec sm">Vincular correo</button></form>`}
   ${DEMO ? '' : '<button class="btn sec sm" onclick="descargarCodigos(this)">Descargar códigos del grupo seleccionado</button>'}</div>`;
+}
+async function vincularCorreo(form) {
+  const clase = S.clase;
+  const key = form.elements.alumno.value;
+  const email = form.elements.correo.value.trim().toLowerCase();
+  const button = form.querySelector('button');
+  if (!S.user?.profe || !S.alumnos[clase]?.[key] || !/^[^\s@]+@triana\.salesianos\.edu$/.test(email)) {
+    toast('Selecciona un alumno y escribe su correo del colegio.');
+    return;
+  }
+  button.disabled = true;
+  try {
+    const roster = await store.get('alumnos') || {};
+    const entry = roster[clase]?.[key];
+    if (!entry || (entry.email && entry.email.toLowerCase() !== email)) throw Error('La ficha ya tiene otro correo o ya no existe.');
+    const duplicate = CLASES.some(group => Object.entries(roster[group] || {})
+      .some(([id, alumno]) => (group !== clase || id !== key) && alumno.email?.toLowerCase() === email));
+    if (duplicate) throw Error('El correo ya está asociado a otra ficha.');
+    await store.set(`alumnos/${clase}/${key}/email`, email);
+    toast('Correo escolar vinculado a ' + entry.nombre + '.');
+  } catch (e) { toast(e.message); }
+  finally { button.disabled = false; }
 }
 async function descargarCodigos(button) {
   button.disabled = true;
