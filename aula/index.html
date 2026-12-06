@@ -457,8 +457,7 @@ function bancoDe(k) {
 }
 function candidatas(d) {
   const resp = d.preguntador === d.a ? d.b : d.a, usadas = d.usadas || {}, ya = preguntadasA(resp);
-  const base = bancoDe(resp).filter(q => !usadas[q.id]);
-  let pool = base.filter(q => !ya.has(q.id)); if (pool.length < 6) pool = base;
+  const pool = bancoDe(resp).filter(q => !usadas[q.id] && !ya.has(q.id));
   const r = S.reroll[d.id + '_' + d.ronda.n] || 0;
   return barajar(pool, d.id + '#' + d.ronda.n + '#' + r).slice(0, 6);
 }
@@ -528,7 +527,8 @@ async function elegirInicio(d, quien) {
 async function elegirPregunta(d, qid) {
   await store.tx(dref(d), c => {
     if (!c || c.estado !== 'jugando' || c.ronda.fase !== 'elegir' || c.preguntador !== S.user.key) return undefined;
-    if ((c.usadas || {})[qid]) return undefined;
+    const rival = c.preguntador === c.a ? c.b : c.a;
+    if ((c.usadas || {})[qid] || preguntadasA(rival).has(qid) || !bancoDe(rival).some(q => q.id === qid)) return undefined;
     c.ronda = { n: c.ronda.n, fase: 'responder', qid, intento: 1 }; return c;
   });
 }
@@ -791,7 +791,7 @@ function vistaPreguntas() {
   <div class="row" style="margin-bottom:10px"><button class="btn blue sm" onclick="nuevaTanda()">${tandaBtn}</button>${S.tanda ? '<button class="btn sec sm" onclick="S.tanda=null;render()">Ver todas</button>' : ''}<button class="btn sec sm" onclick="S.verResp={};render()">Ocultar todas</button></div>
   <h3>Bloque ${b}. ${esc(BLOQUES[b - 1].t)}</h3>
   ${lista.map((q, i) => `<div style="border-bottom:1px solid #E5E7EB;padding:10px 0"><b style="color:#1D4E89">${q.deClase ? `<span title="Pregunta creada por la clase">✍️${!prof && q.autor === S.user.key ? ' Tuya' : ''}</span>` : niv === 1 && ESENCIALES.has(q.id) ? '⭐' : (S.tanda ? i + 1 : (niv === 2 ? i + 1 : q.id))}</b> ${esc(q.enunciado)}${q.opciones ? `<div class="small" style="margin-top:4px">${q.opciones.map((o, j) => 'abc'[j] + ') ' + esc(o)).join(' · ')}</div>` : ''}
-    <div style="margin-top:6px">${S.verResp[q.id] ? `<div class="sol"><b>Respuesta:</b> ${esc(q.respuesta)}<div class="small" style="margin-top:4px"><b>Ideas mínimas:</b> ${q.ideas.map(esc).join(' · ')}${q.pagina ? ' · Pág. ' + esc(q.pagina) : ''}</div></div>` : `<button class="btn sec sm" onclick="S.verResp['${q.id}']=1;render()">Ver respuesta</button>`}</div></div>`).join('')}</div>`;
+    <div style="margin-top:6px">${S.verResp[q.id] ? `<div class="sol"><b>Respuesta:</b> ${esc(q.respuesta)}<div class="small" style="margin-top:4px"><b>Ideas mínimas:</b> ${q.ideas.map(esc).join(' · ')}${q.pagina ? ' · Pág. ' + esc(q.pagina) : ''}</div><button class="btn sec sm" onclick="delete S.verResp['${q.id}'];render()">Ocultar respuesta</button></div>` : `<button class="btn sec sm" onclick="S.verResp['${q.id}']=1;render()">Ver respuesta</button>`}</div></div>`).join('')}</div>`;
 }
 function nuevaTanda() { const niv = S.user.profe ? 0 : nivelDe(S.user.key); let p = (niv === 2 ? BANCO_ACS : PREG).filter(q => q.bloque === S.bloquePreg); if (niv === 0) p = p.concat(extraDe([S.bloquePreg])); if (niv === 1) { const e = p.filter(q => ESENCIALES.has(q.id)); if (e.length >= 3) p = e; } S.tanda = barajar(p.map(q => q.id), Math.random()).slice(0, 5); S.verResp = {}; render(); }
 
@@ -1018,7 +1018,8 @@ function vistaDuelo() {
     if (soyPreg) {
       const cand = candidatas(d), rk = d.id + '_' + ron.n;
       cuerpo = `<p><b>Te toca preguntar.</b> Elige una de estas preguntas y lee <b>solo el enunciado</b> en voz alta.</p>${cand.map(q => `<button class="qitem" onclick='elegirPregunta(${JSON.stringify({ id: d.id })},"${q.id}")'><span class="small">Bloque ${q.bloque}</span><br>${esc(q.enunciado)}</button>`).join('')}
-      <button class="btn sec sm" onclick="S.reroll['${rk}']=(S.reroll['${rk}']||0)+1;render()">🔄 Otras preguntas</button>`;
+      ${cand.length === 6 ? `<button class="btn sec sm" onclick="S.reroll['${rk}']=(S.reroll['${rk}']||0)+1;render()">Otras preguntas</button>` : ''}
+      ${cand.length ? '' : '<p class="aviso">Se han agotado las preguntas nuevas para este turno. Avisa al profesor para que revise el duelo.</p>'}`;
     } else cuerpo = `<p style="font-size:1.1rem">⏳ <b>${esc(preg)}</b> está eligiendo una pregunta para ti. Cierra el libro y prepárate.</p>`;
   } else {
     const q = qOf(ron.qid);
@@ -1030,6 +1031,7 @@ function vistaDuelo() {
     } else {
       const voto = ((ron.votos || {})[me]);
       cuerpo += `<div class="sol"><b>Respuesta:</b> ${esc(q.respuesta)}<div style="margin-top:6px"><b>Ideas mínimas:</b> ${q.ideas.map(esc).join(' · ')}</div><div class="small">${q.pagina ? 'Libro, pág. ' + esc(q.pagina) + '. ' : ''}Vale cualquier respuesta con estas ideas.</div></div>
+      <p class="small">Los dos debéis votar para pasar a la siguiente pregunta.</p>
       ${ron.aviso ? '<div class="aviso">No habéis coincidido. Releed las ideas mínimas y votad otra vez. Si volvéis a no coincidir, la pregunta se anula y el profesor la revisará.</div>' : ''}
       ${voto ? `<p class="ok">Has marcado tu opción. Esperando a ${esc(R)}…</p>` : `<p><b>¿Qué ha pasado?</b> Marcadlo los dos:</p>
       <button class="btn big" onclick='votar(${JSON.stringify({ id: d.id })},"resp")'>✔️ ${esc(resp)} ha acertado → punto para ${esc(resp)}</button>
@@ -1101,14 +1103,47 @@ async function abrirApunte(k, b) {
 
 }
 async function validarMasivo(pares, texto) {
-  const p = pares.filter(([k, b]) => estadoApunte(k, b) !== 'validado'); if (!p.length) return toast('Ya estaba todo validado.');
-  if (!confirm(texto + ` (${p.length} casillas)`)) return;
-  const o = {}; p.forEach(([k, b]) => { o[`apuntes/${S.clase}/${k}/${b}`] = { estado: 'validado', ts: Date.now() }; o[`notas/${S.clase}/${k}/${b}`] = null; });
-  await store.update(o); toast('✅ Validado');
+  const clase = S.clase;
+  const pendientes = pares.filter(([k, b]) => {
+    const apunte = S.apuntes[k]?.[b];
+    return apunte?.solicitado && apunte.estado !== 'validado';
+  });
+  if (!pendientes.length) return toast('No hay entregas pendientes de validar.');
+  if (!confirm(texto + ` Solo se validarán los bloques con fotos.`)) return;
+  try {
+    const fotos = await Promise.all(pendientes.map(([k, b]) => store.get(`fotosApuntes/${clase}/${k}/${b}`)));
+    const cambios = {};
+    let count = 0;
+    pendientes.forEach(([k, b], i) => {
+      if (!fotos[i]?.primera?.startsWith('data:image/jpeg;base64,')) return;
+      cambios[`apuntes/${clase}/${k}/${b}`] = { estado: 'validado', ts: Date.now() };
+      cambios[`notas/${clase}/${k}/${b}`] = null;
+      count++;
+    });
+    if (!count) return toast('No hay entregas con fotos para validar.');
+    await store.update(cambios);
+    toast(`Bloques validados: ${count}.`);
+  } catch (error) {
+    toast('No se pudo completar la validación. Vuelve a intentarlo.');
+  }
 }
 function validarColumna(b) { validarMasivo(alumnosDe(S.clase).map(a => [a.key, b]), `¿Validar el bloque ${b} a toda la clase de ${S.clase}?`); }
 function validarFila(k) { validarMasivo(TODOS.map(b => [k, b]), `¿Validar los 10 bloques de ${corto(nombreDe(k))}?`); }
-async function guardaApunte(k, b, e) { const n = document.getElementById('notaTxt').value.trim(); cerrarModal(); await setApunte(S.clase, k, b, e, e === 'revision' ? n : ''); }
+async function guardaApunte(k, b, e) {
+  const panel = document.querySelector('#modal .card');
+  const nota = document.getElementById('notaTxt').value.trim();
+  const buttons = Array.from(panel.querySelectorAll('button:not(:disabled)'));
+  buttons.forEach(button => { button.disabled = true; });
+  try {
+    await setApunte(S.clase, k, b, e, e === 'revision' ? nota : '');
+    cerrarModal();
+    toast(e === 'revision' ? 'Se han devuelto los apuntes para revisión.' : 'Estado de los apuntes guardado.');
+  } catch (error) {
+    buttons.forEach(button => { button.disabled = false; });
+    const status = document.getElementById('fotosRevision');
+    status.insertAdjacentHTML('beforebegin', '<p class="err">No se pudo guardar. Vuelve a intentarlo.</p>');
+  }
+}
 function cerrarModal() { document.getElementById('modal').innerHTML = ''; render(); }
 
 // ---------- Profesor: asistencia ----------
