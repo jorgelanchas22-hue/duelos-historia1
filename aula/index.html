@@ -240,7 +240,7 @@ const BANCO_ACS = [
  {id:'A30',bloque:10,enunciado:'¿Qué ciudad conquistaron los turcos otomanos en 1453?',opciones:['Roma','Constantinopla','Jerusalén'],respuesta:'Constantinopla.',ideas:['Constantinopla'],pagina:''}
 ];
 const QMAP = Object.fromEntries(PREG.concat(BANCO_ACS).map(q => [q.id, q]));
-const CONFIG_DEFECTO = { jornadaActiva: 1, numJornadas: 3, minBloques: 5, objetivoDuelos: 6, retoLibre: false, parejas: {} };
+const CONFIG_DEFECTO = { jornadaActiva: 1, numJornadas: 3, minBloques: 5, objetivoDuelos: 6, retoLibre: false, parejas: {}, bloquesHoy: {} };
 const TODOS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
 // ===================== UTILIDADES =====================
@@ -300,7 +300,7 @@ const S = {
   alumnos: {}, config: CONFIG_DEFECTO,
   apuntes: {}, notas: {}, asistencia: {}, duelos: {}, incidencias: {},
   propias: {}, propuestas: {}, extra: {}, borrador: {}, editProp: {},
-  bloqueMat: 0, bloquePreg: 1, verResp: {}, tanda: null,
+  bloqueMat: null, bloqueApunte: null, bloquePreg: 1, verResp: {}, tanda: null,
   cursos: null, mapa: {}, preview: null, cargando: false, reroll: {}, parejasPrev: null, modoPareja: 'nivel',
   error: ''
 };
@@ -427,7 +427,7 @@ function salir() { if (DEMO) { S.user = null; render(); return; } firebase.app('
 
 function normConfig(v) {
   if (!v) return clone(CONFIG_DEFECTO);
-  return { jornadaActiva: Number(v.jornadaActiva) || 1, numJornadas: Number(v.numJornadas) || 3, minBloques: Math.min(10, Math.max(1, Number(v.minBloques) || 5)), objetivoDuelos: Math.max(1, Number(v.objetivoDuelos) || 6), retoLibre: !!v.retoLibre, parejas: v.parejas || {} };
+  return { jornadaActiva: Number(v.jornadaActiva) || 1, numJornadas: Number(v.numJornadas) || 3, minBloques: Math.min(10, Math.max(1, Number(v.minBloques) || 5)), objetivoDuelos: Math.max(1, Number(v.objetivoDuelos) || 6), retoLibre: !!v.retoLibre, parejas: v.parejas || {}, bloquesHoy: v.bloquesHoy || {} };
 }
 // ===================== DATOS DERIVADOS =====================
 const alumnosDe = c => Object.entries(S.alumnos[c] || {}).map(([key, a]) => ({ key, ...a })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
@@ -630,7 +630,9 @@ async function validarResultado(dId) {
   await store.tx(`duelos/${S.clase}/${dId}`, c => { if (!c || c.estado !== 'revision') return undefined; const per = c.ganador === c.a ? c.b : c.a; c.estado = 'confirmado'; c.resultado = { ganador: c.ganador, perdedor: per, marcador: `3–${c.marcador[per]}`, ts: Date.now(), porProfesor: true }; return c; });
 }
 async function anularDuelo(dId) { if (!confirm('¿Anular el duelo? Volverá a quedar pendiente para esa pareja.')) return; await store.set(`duelos/${S.clase}/${dId}`, null); }
-async function guardarConfig(cfg) { await store.set('config', cfg); }
+async function guardarConfig(cambios) {
+  await store.update(Object.fromEntries(Object.entries(cambios).map(([k, v]) => ['config/' + k, v])));
+}
 
 // ===================== CLASSROOM =====================
 async function pedirTokenClassroom() {
@@ -684,7 +686,7 @@ function render() {
   document.getElementById('main').innerHTML = (S.error ? `<div class="err">${esc(S.error)}</div>` : '') + V[S.vista]();
 }
 function ir(v) { S.vista = v; render(); }
-function cambiarClase(c) { S.clase = c; escuchaClase(); render(); }
+function cambiarClase(c) { S.clase = c; S.bloqueMat = null; escuchaClase(); render(); }
 
 function vistaLogin() {
   if (DEMO) {
@@ -710,11 +712,64 @@ function vistaLogin() {
 }
 
 // ---------- Inicio (alumno) ----------
+function bloqueDeHoy() {
+  const b = S.config.bloquesHoy[S.clase];
+  return b === 0 || TODOS.includes(b) ? b : null;
+}
+
+async function fijarBloqueHoy(form) {
+  const select = form.elements.bloque;
+  const b = select.value === '' ? null : Number(select.value);
+  const c = S.clase;
+  select.disabled = true;
+  try {
+    await store.set('config/bloquesHoy/' + c, b);
+    if (S.clase === c) S.bloqueMat = null;
+    toast(b === null ? 'Bloque de hoy retirado.' : 'Bloque de hoy publicado para ' + c + '.');
+  } catch {
+    toast('No se pudo guardar el bloque de hoy.');
+  } finally {
+    select.disabled = false;
+    render();
+  }
+}
+
+function recordatorioEvaluacion(actividad) {
+  const criterios = {
+    apuntes: ['Apuntes', 'Se cuentan los bloques validados del cuaderno.'],
+    aprendizaje: ['Aprendizaje', 'Se calcula con el porcentaje de aciertos al responder en los duelos.'],
+    participacion: ['Participación', 'Se cuentan los duelos jugados respecto al objetivo. Las victorias y las derrotas solo cuentan para la liga.']
+  };
+  return (actividad ? [criterios[actividad]] : Object.values(criterios))
+    .map(([titulo, texto]) => `<p class="small"><b>${titulo}.</b> ${texto}</p>`).join('');
+}
+
+function tarjetaBloqueHoy() {
+  const b = bloqueDeHoy();
+  if (b === null) return '';
+  const x = BLOQUES[b - 1], k = S.user.key;
+  const apunte = S.apuntes[k]?.[b];
+  let paso = '';
+  if (x && apunte?.estado === 'validado') {
+    paso = `<button class="btn" onclick="S.bloquePreg=${b};S.tanda=null;ir('preguntas')">Practicar preguntas</button>`;
+  } else if (x && apunte?.solicitado) {
+    paso = '<span class="pill p-sol">En revisión</span>';
+  } else if (x) {
+    const corregir = apunte?.estado === 'revision';
+    paso = `<button class="btn" onclick="S.bloqueApunte=${b};ir('apuntes')">${corregir ? 'Ver qué debo corregir' : 'Enviar apuntes'}</button>`;
+  }
+  return `<div class="card doc"><h2>Bloque de hoy · ${esc(x?.t || 'Introducción al tema')}</h2>
+    <p>${esc(INTRODUCCIONES_DOCENTES[b][3])}</p>
+    ${x ? recordatorioEvaluacion('apuntes') : ''}
+    <div class="row"><button class="btn ${paso ? 'sec' : ''}" onclick="S.bloqueMat=${b};ir('materiales')">Ver infografía</button>${paso}</div></div>`;
+}
+
 function vistaInicio() {
   const k = S.user.key, d = dueloActivoDe(k), fila = clasificacion(S.clase).find(x => x.key === k) || {};
   const falt = faltaBloques(k);
   return `${fila.prueba ? `<div class="aviso">📌 Has faltado a ${fila.faltas} jornadas: harás la <b>prueba alternativa</b>. Habla con el profesor.</div>` : ''}
   ${d ? `<div class="aviso">⚔️ Tienes un duelo en marcha con <b>${esc(corto(nombreDe(d.a === k ? d.b : d.a)))}</b>. <button class="btn sm" onclick="ir('duelo')">Ir al duelo</button></div>` : ''}
+  ${d ? '' : tarjetaBloqueHoy()}
   <div class="grid2">
   <div class="card"><h2>📝 Mis apuntes</h2><p>Validados: <b>${validados(k).length} de 10</b></p>
     <p class="small">Para jugar necesitas al menos ${minBloques()} bloques validados. Te preguntarán de los que tengas validados.</p>
@@ -723,6 +778,7 @@ function vistaInicio() {
     <p>Victorias ${fila.V || 0} · Derrotas ${fila.D || 0} · <b>${fila.pts || 0} puntos de liga</b></p></div>
   ${tarjetaEntreno()}
   </div>
+  <details class="card"><summary>Qué se evalúa y dónde</summary>${recordatorioEvaluacion()}</details>
   <div class="card"><h2>¿Por dónde voy?</h2><ol class="doc" style="padding-left:20px">
     <li>Mira la infografía del bloque en <b>Materiales</b> y lee la guía de apuntes.</li>
     <li>Haz los apuntes en tu cuaderno y pide revisión en <b>Mis apuntes</b>.</li>
@@ -814,11 +870,18 @@ function introduccionDocente(bloque) {
       <p>${esc(respuesta)}</p>
     </details>
     <p><b>Al cuaderno.</b> ${esc(consigna)}</p>
+    ${bloque ? recordatorioEvaluacion('apuntes') : ''}
   </div>`;
 }
 function vistaMateriales() {
-  const b = S.bloqueMat;
-  const sel = `<div class="row" style="margin-bottom:10px"><button class="btn ${b === 0 ? '' : 'sec'} sm" onclick="S.bloqueMat=0;render()">General</button>${BLOQUES.map(x => `<button class="btn ${b === x.n ? '' : 'sec'} sm" onclick="S.bloqueMat=${x.n};render()">${x.n}</button>`).join('')}<button class="btn ${b === 'guia' ? '' : 'sec'} sm" onclick="S.bloqueMat='guia';render()">Guía de apuntes</button><button class="btn ${b === 'reg' ? '' : 'sec'} sm" onclick="S.bloqueMat='reg';render()">Reglamento</button></div>`;
+  const hoy = bloqueDeHoy();
+  const b = S.bloqueMat ?? hoy ?? 0;
+  const opciones = [`<option value="">Sin bloque asignado</option>`, ...[0, ...TODOS].map(n => `<option value="${n}" ${n === hoy ? 'selected' : ''}>${n ? n + '. ' + esc(BLOQUES[n - 1].t) : 'Introducción al tema'}</option>`)];
+  const clase = S.user.profe ? `<form class="card row" data-keep onsubmit="event.preventDefault();this.querySelector('button').blur();fijarBloqueHoy(this)">
+    <label>Bloque de hoy · ${esc(S.clase)} <select name="bloque">${opciones.join('')}</select></label>
+    <button class="btn sm" type="submit">Guardar</button>
+  </form>` : hoy === b ? `<div class="card doc"><h2>Al cuaderno</h2><p>${esc(INTRODUCCIONES_DOCENTES[b][3])}</p></div>` : '';
+  const sel = clase + `<div class="row" style="margin-bottom:10px"><button class="btn ${b === 0 ? '' : 'sec'} sm" onclick="S.bloqueMat=0;render()">General</button>${BLOQUES.map(x => `<button class="btn ${b === x.n ? '' : 'sec'} sm" onclick="S.bloqueMat=${x.n};render()">${x.n}</button>`).join('')}<button class="btn ${b === 'guia' ? '' : 'sec'} sm" onclick="S.bloqueMat='guia';render()">Guía de apuntes</button><button class="btn ${b === 'reg' ? '' : 'sec'} sm" onclick="S.bloqueMat='reg';render()">Reglamento</button></div>`;
   if (b === 'guia') return sel + `<div class="card doc"><h2>📝 Guía para hacer buenos apuntes</h2>${GUIA_HTML}</div>`;
   if (b === 'reg') return sel + `<div class="card doc"><h2>📜 Reglamento</h2>${reglamentoHTML()}</div>`;
   const introduccion = S.user.profe ? introduccionDocente(b) : '';
@@ -849,12 +912,13 @@ function infoBloque(x) {
 // ---------- Mis apuntes (alumno) ----------
 function vistaApuntes() {
   const k = S.user.key, notas = S.notas[k] || {};
-  const filas = BLOQUES.map(x => { const a = (S.apuntes[k] || {})[x.n] || {}; const e = a.estado || 'pendiente';
+  const seleccionado = BLOQUES.find(x => x.n === S.bloqueApunte);
+  const filas = (seleccionado ? [seleccionado] : BLOQUES).map(x => { const a = (S.apuntes[k] || {})[x.n] || {}; const e = a.estado || 'pendiente';
     return `<tr><td><b>${x.n}</b>. ${esc(x.t)}<div class="small">Págs. ${x.pg}</div></td><td>${pill(e)}${a.solicitado && e !== 'validado' ? ' <span class="pill p-sol">Revisión pedida</span>' : ''}${notas[x.n] && e === 'revision' ? `<div class="small" style="margin-top:4px">✏️ ${esc(notas[x.n])}</div>` : ''}</td>
     <td>${e === 'validado' ? `<button class="btn sm" onclick="S.bloquePreg=${x.n};ir('preguntas')">Ver preguntas</button>` : `<form data-upload onsubmit="event.preventDefault();solicitarRevision(${x.n},this)">
       <label>Una o dos fotos <input type="file" accept="image/*" multiple required></label>
       <button class="btn sec sm">${a.solicitado ? 'Reemplazar entrega' : 'Enviar apuntes'}</button></form>`}</td></tr>`; }).join('');
-  return `<div class="card"><h2>📝 Mis apuntes</h2><p class="small" style="margin-bottom:8px">Los apuntes se hacen en el cuaderno. Cuando termines un bloque, envía una o dos fotos legibles. Las preguntas aparecen cuando el profesor valida la entrega.</p><table><tr><th>Bloque</th><th>Estado</th><th></th></tr>${filas}</table></div>`;
+  return `<div class="card"><h2>📝 Mis apuntes</h2>${seleccionado ? `<button class="btn sec sm" onclick="S.bloqueApunte=null;render()">Ver todos los bloques</button>` : ''}<p class="small" style="margin-bottom:8px">Los apuntes se hacen en el cuaderno. Cuando termines un bloque, envía una o dos fotos legibles. Las preguntas aparecen cuando el profesor valida la entrega.</p>${recordatorioEvaluacion('apuntes')}<table><tr><th>Bloque</th><th>Estado</th><th></th></tr>${filas}</table></div>`;
 }
 const pill = e => `<span class="pill ${e === 'validado' ? 'p-val' : e === 'revision' ? 'p-rev' : 'p-pend'}">${e === 'validado' ? 'Validado' : e === 'revision' ? 'Necesita revisión' : 'Pendiente'}</span>`;
 
@@ -869,7 +933,7 @@ function vistaPreguntas() {
   if (niv === 0) qs = qs.concat(extraDe([b]));
   const lista = S.tanda ? S.tanda.map(id => QMAP[id]).filter(q => q?.bloque === b) : qs;
   const tandaBtn = niv === 1 ? '⭐ Tanda de las importantes' : '🎲 Tanda de 5 al azar';
-  return `<div class="card"><h2>❓ Preguntas para estudiar</h2>
+  return `<div class="card"><h2>❓ Preguntas para estudiar</h2>${recordatorioEvaluacion('aprendizaje')}
   <div class="row" style="margin-bottom:10px">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<button class="btn ${b === n ? '' : 'sec'} sm" ${ok.includes(n) ? '' : 'disabled title="Bloque sin validar"'} onclick="S.bloquePreg=${n};S.tanda=null;render()">${ok.includes(n) ? '' : '🔒'}${n}</button>`).join('')}</div>
   <div class="row" style="margin-bottom:10px"><button class="btn blue sm" onclick="nuevaTanda()">${tandaBtn}</button>${S.tanda ? '<button class="btn sec sm" onclick="S.tanda=null;render()">Ver todas</button>' : ''}<button class="btn sec sm" onclick="S.verResp={};render()">Ocultar todas</button></div>
   <h3>Bloque ${b}. ${esc(BLOQUES[b - 1].t)}</h3>
@@ -1136,7 +1200,7 @@ function vistaLiga() {
   if (!prof && yo) {
     const activo = dueloActivoDe(me), falt = faltaBloques(me);
     const libre = S.config.retoLibre;
-    mio = `<div class="card"><h2>⚔️ Mis enfrentamientos</h2><p>Jugados <b>${yo.jugados.length}</b> · ${yo.V} victorias · ${yo.D} derrotas · <b>${yo.pts} puntos de liga</b></p>
+    mio = `<div class="card"><h2>⚔️ Mis enfrentamientos</h2>${recordatorioEvaluacion('participacion')}<p>Jugados <b>${yo.jugados.length}</b> · ${yo.V} victorias · ${yo.D} derrotas · <b>${yo.pts} puntos de liga</b></p>
     ${falt.length ? `<div class="aviso">Para jugar necesitas ${minBloques()} bloques validados. Te faltan ${cuantosFaltan(me)}.</div>` : ''}
     ${!libre ? (activo ? `<div class="aviso">⚔️ Tienes un duelo con <b>${esc(corto(nombreDe(activo.a === me ? activo.b : activo.a)))}</b>. <button class="btn sm" onclick="ir('duelo')">Ir al duelo</button></div>` : '<p class="small">El profesor forma las parejas de cada ronda. Cuando te toque, tu duelo aparecerá aquí y en <b>Duelo</b>.</p>') : `
     <h3>Pendientes (${yo.pendientes.length})</h3><div class="row">${yo.pendientes.map(p => { const fr = faltaBloques(p.rival.key).length, ocup = dueloActivoDe(p.rival.key);
@@ -1150,24 +1214,30 @@ function vistaLiga() {
 }
 
 // ---------- Profesor: revisión de apuntes ----------
+function apuntesPorRevisar(al = alumnosDe(S.clase)) {
+  return al.flatMap(a => TODOS.filter(b => S.apuntes[a.key]?.[b]?.solicitado && estadoApunte(a.key, b) !== 'validado')
+    .map(b => ({ a, b })));
+}
+
 function vistaRevision() {
   const al = alumnosDe(S.clase);
   if (!al.length) return `<div class="card"><p>No hay alumnos en ${S.clase}. Impórtalos en <b>Alumnos y jornadas</b>.</p></div>`;
-  const pend = al.flatMap(a => [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter(b => ((S.apuntes[a.key] || {})[b] || {}).solicitado && estadoApunte(a.key, b) !== 'validado').map(b => ({ a, b })));
+  const pend = apuntesPorRevisar(al);
   const col = e => e === 'validado' ? '#86EFAC' : e === 'revision' ? '#FCD34D' : '#E5E7EB';
   return `<div class="card"><h2>✅ Revisión de apuntes · ${S.clase}</h2>
-  ${pend.length ? `<div class="aviso"><b>Revisiones pedidas (${pend.length}):</b> ${pend.map(p => `<button class="btn sm sec" style="margin:2px" onclick="abrirApunte('${p.a.key}',${p.b})">${esc(corto(p.a.nombre))} · B${p.b}</button>`).join('')}</div>` : ''}
+  ${recordatorioEvaluacion('apuntes')}
+  ${pend.length ? `<div class="aviso"><button class="btn sm" onclick="abrirApunte('${pend[0].a.key}',${pend[0].b},true)">Revisar pendientes (${pend.length})</button> ${pend.map(p => `<button class="btn sm sec" style="margin:2px" onclick="abrirApunte('${p.a.key}',${p.b})">${esc(corto(p.a.nombre))} · B${p.b}</button>`).join('')}</div>` : ''}
   <p class="small" style="margin-bottom:8px">Pulsa una casilla para cambiar su estado. Gris = pendiente · amarillo = necesita revisión · verde = validado · punto azul = revisión pedida.</p>
   <p class="small" style="margin-bottom:8px">Validación rápida (si los has revisado en el cuaderno): pulsa el número de un bloque para validarlo a toda la clase, o ✓ al final de una fila para validar todos los bloques de ese alumno.</p>
   <div style="overflow-x:auto"><table><tr><th>Alumno</th>${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(b => `<th><button class="btn sec sm" style="min-height:28px;padding:2px 8px" title="Validar el bloque ${b} a toda la clase" onclick="validarColumna(${b})">${b}</button></th>`).join('')}<th>Todo</th></tr>
   ${al.map(a => `<tr><td style="white-space:nowrap">${esc(corto(a.nombre))}</td>${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(b => { const x = (S.apuntes[a.key] || {})[b] || {}; const e = x.estado || 'pendiente';
     return `<td><button class="cell" style="background:${col(e)}" title="${e}" onclick="abrirApunte('${a.key}',${b})">${x.solicitado && e !== 'validado' ? '🔵' : e === 'validado' ? '✓' : e === 'revision' ? '!' : ''}</button></td>`; }).join('')}<td><button class="cell" style="background:#DCFCE7" title="Validar los 10 bloques" onclick="validarFila('${a.key}')">✓</button></td></tr>`).join('')}</table></div></div>`;
 }
-async function abrirApunte(k, b) {
+async function abrirApunte(k, b, seguir = false) {
   const x = (S.apuntes[k] || {})[b] || {}, nota = ((S.notas[k] || {})[b]) || '';
   document.getElementById('modal').innerHTML = `<div class="modal"><div class="card"><h2>${esc(corto(nombreDe(k)))} · Bloque ${b}</h2><p class="small">${esc(BLOQUES[b - 1].t)} · estado actual: ${x.estado || 'pendiente'}</p>
   <div id="fotosRevision">Cargando fotos…</div><label class="small" style="display:block;margin-top:10px">Qué debe corregir (si necesita revisión):</label><textarea id="notaTxt" rows="3" style="width:100%">${esc(nota)}</textarea>
-  <div class="row" style="margin-top:10px"><button id="validarFoto" class="btn" disabled onclick="guardaApunte('${k}',${b},'validado')">✓ Validado</button><button class="btn" style="background:#B45309" onclick="guardaApunte('${k}',${b},'revision')">! Necesita revisión</button><button class="btn sec" onclick="guardaApunte('${k}',${b},'pendiente')">Pendiente</button><button class="btn sec" onclick="cerrarModal()">Cerrar</button></div></div></div>`;
+  <div class="row" style="margin-top:10px"><button id="validarFoto" class="btn" disabled onclick="guardaApunte('${k}',${b},'validado',${seguir})">${seguir ? 'Validar y seguir' : '✓ Validado'}</button><button class="btn" style="background:#B45309" onclick="guardaApunte('${k}',${b},'revision',${seguir})">${seguir ? 'Devolver y seguir' : '! Necesita revisión'}</button><button class="btn sec" onclick="guardaApunte('${k}',${b},'pendiente',${seguir})">Pendiente</button><button class="btn sec" onclick="cerrarModal()">Cerrar</button></div></div></div>`;
   const container = document.getElementById('fotosRevision');
   const validate = document.getElementById('validarFoto');
   try {
@@ -1212,14 +1282,16 @@ async function validarMasivo(pares, texto) {
 }
 function validarColumna(b) { validarMasivo(alumnosDe(S.clase).map(a => [a.key, b]), `¿Validar el bloque ${b} a toda la clase de ${S.clase}?`); }
 function validarFila(k) { validarMasivo(TODOS.map(b => [k, b]), `¿Validar los 10 bloques de ${corto(nombreDe(k))}?`); }
-async function guardaApunte(k, b, e) {
+async function guardaApunte(k, b, e, seguir = false) {
   const panel = document.querySelector('#modal .card');
   const nota = document.getElementById('notaTxt').value.trim();
   const buttons = Array.from(panel.querySelectorAll('button:not(:disabled)'));
   buttons.forEach(button => { button.disabled = true; });
   try {
     await setApunte(S.clase, k, b, e, e === 'revision' ? nota : '');
-    cerrarModal();
+    const siguiente = seguir && apuntesPorRevisar().find(p => p.a.key !== k || p.b !== b);
+    if (siguiente) abrirApunte(siguiente.a.key, siguiente.b, true);
+    else cerrarModal();
     toast(e === 'revision' ? 'Se han devuelto los apuntes para revisión.' : 'Estado de los apuntes guardado.');
   } catch (error) {
     buttons.forEach(button => { button.disabled = false; });
@@ -1309,10 +1381,10 @@ async function lanzarParejas() {
       r.committed ? ok++ : fallo++;
     } catch (e) { fallo++; console.error(e); }
   }
-  try { await guardarConfig(cfg); } catch (e) { console.error(e); }
+  try { await guardarConfig({ ['parejas/' + S.clase]: cfg.parejas[S.clase] }); } catch (e) { console.error(e); }
   S.parejasPrev = null; toast(`⚔️ ${ok} duelos lanzados${fallo ? ' · ' + fallo + ' no se pudieron crear' : ''}`); render();
 }
-async function setRetoLibre(v) { const c = cfgCopia(); c.retoLibre = v; await guardarConfig(c); }
+async function setRetoLibre(v) { await guardarConfig({ retoLibre: v }); }
 function vistaParejas() {
   const el = elegiblesParejas(), all = alumnosDe(S.clase), act = vals(S.duelos).filter(d => ACTIVOS.includes(d.estado));
   const j = jornadaActiva(), hayLista = Object.keys(S.asistencia[j] || {}).length > 0;
@@ -1417,10 +1489,10 @@ async function descargarCodigos(button) {
   finally { button.disabled = false; }
 }
 function cfgCopia() { return clone(S.config || CONFIG_DEFECTO); }
-async function setCfg(k, v) { const c = cfgCopia(); c[k] = v; await guardarConfig(c); }
+async function setCfg(k, v) { await guardarConfig({ [k]: v }); }
 async function setNivel(k, v) { await store.set(`alumnos/${S.clase}/${k}/n`, Number(v) || null); toast('Guardado'); }
-async function activarJornada(j) { const c = cfgCopia(); c.jornadaActiva = Number(j); await guardarConfig(c); }
-async function nuevaJornada() { const c = cfgCopia(); c.numJornadas = (c.numJornadas || 3) + 1; await guardarConfig(c); }
+async function activarJornada(j) { await guardarConfig({ jornadaActiva: Number(j) }); }
+async function nuevaJornada() { await guardarConfig({ numJornadas: (S.config.numJornadas || 3) + 1 }); }
 
 // ===================== DEMO =====================
 async function sembrarDemo() {
