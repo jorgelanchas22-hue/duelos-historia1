@@ -914,7 +914,7 @@ function vistaApuntes() {
   const k = S.user.key, notas = S.notas[k] || {};
   const seleccionado = BLOQUES.find(x => x.n === S.bloqueApunte);
   const filas = (seleccionado ? [seleccionado] : BLOQUES).map(x => { const a = (S.apuntes[k] || {})[x.n] || {}; const e = a.estado || 'pendiente';
-    return `<tr><td><b>${x.n}</b>. ${esc(x.t)}<div class="small">Págs. ${x.pg}</div></td><td>${pill(e)}${a.solicitado && e !== 'validado' ? ' <span class="pill p-sol">Revisión pedida</span>' : ''}${notas[x.n] && e === 'revision' ? `<div class="small" style="margin-top:4px">✏️ ${esc(notas[x.n])}</div>` : ''}</td>
+    return `<tr><td><b>${x.n}</b>. ${esc(x.t)}<div class="small">Págs. ${x.pg}</div></td><td>${pill(e)}${a.solicitado && e !== 'validado' ? ' <span class="pill p-sol">Revisión pedida</span>' : ''}${notas[x.n] && e === 'revision' ? `<div class="small" style="margin-top:4px;white-space:pre-line">✏️ ${esc(notas[x.n])}</div>` : ''}</td>
     <td>${e === 'validado' ? `<button class="btn sm" onclick="S.bloquePreg=${x.n};ir('preguntas')">Ver preguntas</button>` : `<form data-upload onsubmit="event.preventDefault();solicitarRevision(${x.n},this)">
       <label>Una o dos fotos <input type="file" accept="image/*" multiple required></label>
       <button class="btn sec sm">${a.solicitado ? 'Reemplazar entrega' : 'Enviar apuntes'}</button></form>`}</td></tr>`; }).join('');
@@ -1233,10 +1233,24 @@ function vistaRevision() {
   ${al.map(a => `<tr><td style="white-space:nowrap">${esc(corto(a.nombre))}</td>${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(b => { const x = (S.apuntes[a.key] || {})[b] || {}; const e = x.estado || 'pendiente';
     return `<td><button class="cell" style="background:${col(e)}" title="${e}" onclick="abrirApunte('${a.key}',${b})">${x.solicitado && e !== 'validado' ? '🔵' : e === 'validado' ? '✓' : e === 'revision' ? '!' : ''}</button></td>`; }).join('')}<td><button class="cell" style="background:#DCFCE7" title="Validar los 10 bloques" onclick="validarFila('${a.key}')">✓</button></td></tr>`).join('')}</table></div></div>`;
 }
+function listaRevisionApuntes(bloque) {
+  return `<fieldset class="band" id="listaRevision" style="border:1px solid #D1D5DB">
+    <legend><b>Qué le falta en este bloque</b></legend>
+    <p class="small">Compara las fotos con la lista y marca lo que deba completar. Al devolver los apuntes, el alumno verá los puntos marcados.</p>
+    ${bloque.ap_.map((texto, i) => `<label style="display:block;margin-top:8px"><input type="checkbox" value="${i}"> ${esc(texto)}</label>`).join('')}
+  </fieldset>`;
+}
+
+function comentarioRevisionApuntes(nota, faltas) {
+  const puntos = faltas.map(texto => '• ' + texto).filter(linea => !nota.split('\n').includes(linea));
+  return [nota, ...(puntos.length ? ['Completa estos puntos:', ...puntos] : [])].filter(Boolean).join('\n');
+}
+
 async function abrirApunte(k, b, seguir = false) {
   const x = (S.apuntes[k] || {})[b] || {}, nota = ((S.notas[k] || {})[b]) || '';
   document.getElementById('modal').innerHTML = `<div class="modal"><div class="card"><h2>${esc(corto(nombreDe(k)))} · Bloque ${b}</h2><p class="small">${esc(BLOQUES[b - 1].t)} · estado actual: ${x.estado || 'pendiente'}</p>
-  <div id="fotosRevision">Cargando fotos…</div><label class="small" style="display:block;margin-top:10px">Qué debe corregir (si necesita revisión):</label><textarea id="notaTxt" rows="3" style="width:100%">${esc(nota)}</textarea>
+  <div class="grid2"><div id="fotosRevision">Cargando fotos…</div><div>
+  ${listaRevisionApuntes(BLOQUES[b - 1])}<label for="notaTxt" class="small" style="display:block;margin-top:10px">Comentario para el alumno</label><textarea id="notaTxt" rows="4" style="width:100%">${esc(nota)}</textarea></div></div>
   <div class="row" style="margin-top:10px"><button id="validarFoto" class="btn" disabled onclick="guardaApunte('${k}',${b},'validado',${seguir})">${seguir ? 'Validar y seguir' : '✓ Validado'}</button><button class="btn" style="background:#B45309" onclick="guardaApunte('${k}',${b},'revision',${seguir})">${seguir ? 'Devolver y seguir' : '! Necesita revisión'}</button><button class="btn sec" onclick="guardaApunte('${k}',${b},'pendiente',${seguir})">Pendiente</button><button class="btn sec" onclick="cerrarModal()">Cerrar</button></div></div></div>`;
   const container = document.getElementById('fotosRevision');
   const validate = document.getElementById('validarFoto');
@@ -1284,7 +1298,12 @@ function validarColumna(b) { validarMasivo(alumnosDe(S.clase).map(a => [a.key, b
 function validarFila(k) { validarMasivo(TODOS.map(b => [k, b]), `¿Validar los 10 bloques de ${corto(nombreDe(k))}?`); }
 async function guardaApunte(k, b, e, seguir = false) {
   const panel = document.querySelector('#modal .card');
-  const nota = document.getElementById('notaTxt').value.trim();
+  const faltas = Array.from(panel.querySelectorAll('#listaRevision input:checked'), input => BLOQUES[b - 1].ap_[Number(input.value)]);
+  if (e === 'validado' && faltas.length) {
+    toast('Has marcado puntos pendientes. Devuelve los apuntes para que el alumno los complete o desmarca los que estén correctos.');
+    return;
+  }
+  const nota = comentarioRevisionApuntes(document.getElementById('notaTxt').value.trim(), faltas);
   const buttons = Array.from(panel.querySelectorAll('button:not(:disabled)'));
   buttons.forEach(button => { button.disabled = true; });
   try {
