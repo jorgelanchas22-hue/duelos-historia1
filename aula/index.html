@@ -1520,7 +1520,7 @@ function vistaAjustes() {
   ${DEMO || med.length ? `<details class="card"><summary style="cursor:pointer;font-weight:700">🔒 Ajustes individuales · ${S.clase} ${nMed ? '(' + nMed + ')' : ''}</summary>
   <p class="small" style="margin:8px 0">Solo los ves tú. <b>PRA:</b> en sus duelos le salen las preguntas esenciales y estudia con ellas marcadas con ⭐. <b>ACS:</b> en sus duelos le salen preguntas adaptadas y ve tres opciones en su pantalla mientras responde; en Preguntas estudia el banco adaptado. Para los demás todo es igual: nadie ve etiquetas.</p>
   <table>${med.map(a => `<tr><td>${esc(a.nombre)}</td><td><select onchange="setNivel('${a.key}',this.value)">${['—', 'PRA', 'ACS'].map((l, i) => `<option value="${i}" ${nivelDe(a.key) === i ? 'selected' : ''}>${l}</option>`).join('')}</select></td></tr>`).join('')}</table></details>` : ''}
-  <div class="card"><h2>👥 Alumnos (desde Classroom)</h2><table>${CLASES.map(c => `<tr><td>${c}</td><td>${Object.keys(S.alumnos[c] || {}).length} alumnos</td></tr>`).join('')}</table><div style="margin-top:10px">${cls}</div>
+  <div class="card"><h2>👥 Alumnos (desde Classroom)</h2><table>${CLASES.map(c => `<tr><td>${c}</td><td>${alumnosDe(c).length} alumnos</td></tr>`).join('')}</table><div style="margin-top:10px">${cls}</div>
   <p class="small" style="margin-top:8px">Se guarda nombre y correo del colegio de cada alumno para que entre con su cuenta.</p>
   ${DEMO ? '' : `<form class="row" onsubmit="event.preventDefault();vincularCorreo(this)">
     <label>Alumno de ${S.clase} <select name="alumno" required><option value="">Selecciona un alumno</option>${alumnosDe(S.clase).filter(a=>!a.email).map(a=>`<option value="${esc(a.key)}">${esc(a.nombre)}</option>`).join('')}</select></label>
