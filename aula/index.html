@@ -344,7 +344,7 @@ function escuchaGlobal() {
     if (S.user && !S.user.profe) {
       const account = S.user.email;
       const matches = CLASES.flatMap(clase => Object.entries(S.alumnos[clase] || {})
-        .filter(([key, alumno]) => account ? alumno.email?.toLowerCase() === account : key === S.user.key && clase === S.clase)
+        .filter(([key, alumno]) => !alumno.baja && (account ? alumno.email?.toLowerCase() === account : key === S.user.key && clase === S.clase))
         .map(([key, alumno]) => ({ clase, key, alumno })));
       const match = matches.length === 1 ? matches[0] : null;
       if (match) {
@@ -430,7 +430,8 @@ function normConfig(v) {
   return { jornadaActiva: Number(v.jornadaActiva) || 1, numJornadas: Number(v.numJornadas) || 3, minBloques: Math.min(10, Math.max(1, Number(v.minBloques) || 5)), objetivoDuelos: Math.max(1, Number(v.objetivoDuelos) || 6), retoLibre: !!v.retoLibre, parejas: v.parejas || {}, bloquesHoy: v.bloquesHoy || {} };
 }
 // ===================== DATOS DERIVADOS =====================
-const alumnosDe = c => Object.entries(S.alumnos[c] || {}).map(([key, a]) => ({ key, ...a })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+const fichasDe = c => Object.entries(S.alumnos[c] || {}).map(([key, a]) => ({ key, ...a })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+const alumnosDe = c => fichasDe(c).filter(a => !a.baja);
 const nombreDe = k => (S.alumnos[S.clase] && S.alumnos[S.clase][k] ? S.alumnos[S.clase][k].nombre : k);
 const estadoApunte = (k, b) => ((S.apuntes[k] || {})[b] || {}).estado || 'pendiente';
 const validados = k => [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter(b => estadoApunte(k, b) === 'validado');
@@ -471,8 +472,9 @@ function rubrica(x, objetivo) {
 }
 function faltas(k) { return Object.values(S.asistencia || {}).filter(j => j && j[k] === 'ausente').length; }
 const enPrueba = k => faltas(k) >= 2;
+const dueloConBaja = d => !!(S.alumnos[S.clase]?.[d.a]?.baja || S.alumnos[S.clase]?.[d.b]?.baja);
 const ACTIVOS = ['invitado', 'ppt', 'jugando', 'finalizado', 'revision'];
-function dueloActivoDe(k) { return Object.entries(S.duelos).map(([id, d]) => ({ id, ...d })).find(d => (d.a === k || d.b === k) && ACTIVOS.includes(d.estado)); }
+function dueloActivoDe(k) { return Object.entries(S.duelos).map(([id, d]) => ({ id, ...d })).find(d => (d.a === k || d.b === k) && ACTIVOS.includes(d.estado) && !dueloConBaja(d)); }
 function clasificacion(c) {
   const al = alumnosDe(c); const ds = Object.entries(S.duelos).map(([id, d]) => ({ id, ...d }));
   return al.map(x => {
@@ -674,7 +676,7 @@ async function leerClassroom() {
   } catch (e) { toast('❌ ' + e.message); }
   S.cargando = false; render();
 }
-async function guardarAlumnos() { const o = {}; Object.keys(S.preview).forEach(c => { Object.keys(S.preview[c]).forEach(k => { const n = ((S.alumnos[c] || {})[k] || {}).n; if (n) S.preview[c][k].n = n; }); o['alumnos/' + c] = S.preview[c]; }); await store.update(o); S.preview = null; toast('✅ Listas guardadas'); render(); }
+async function guardarAlumnos() { const o = {}; Object.keys(S.preview).forEach(c => { Object.keys(S.preview[c]).forEach(k => { const anterior = S.alumnos[c]?.[k]; if (anterior?.n) S.preview[c][k].n = anterior.n; if (anterior?.baja) S.preview[c][k].baja = true; }); const bajas = Object.fromEntries(Object.entries(S.alumnos[c] || {}).filter(([, a]) => a.baja)); o['alumnos/' + c] = { ...bajas, ...S.preview[c] }; }); await store.update(o); S.preview = null; toast('✅ Listas guardadas'); render(); }
 
 // ===================== RENDER =====================
 function render() {
@@ -1423,7 +1425,7 @@ async function lanzarParejas() {
 }
 async function setRetoLibre(v) { await guardarConfig({ retoLibre: v }); }
 function vistaParejas() {
-  const el = elegiblesParejas(), all = alumnosDe(S.clase), act = vals(S.duelos).filter(d => ACTIVOS.includes(d.estado));
+  const el = elegiblesParejas(), all = alumnosDe(S.clase), act = vals(S.duelos).filter(d => ACTIVOS.includes(d.estado) && !dueloConBaja(d));
   const j = jornadaActiva(), hayLista = Object.keys(S.asistencia[j] || {}).length > 0;
   const pr = S.parejasPrev, ult = (S.config.parejas || {})[S.clase];
   const fueraBloques = all.filter(a => faltaBloques(a.key).length).map(a => corto(a.nombre));
@@ -1453,7 +1455,7 @@ function faseEnDirecto(d) {
 
 function vistaPantalla() {
   const cl = clasificacion(S.clase);
-  const act = Object.entries(S.duelos).filter(([, d]) => ['ppt', 'jugando', 'finalizado'].includes(d.estado));
+  const act = Object.entries(S.duelos).filter(([, d]) => ['ppt', 'jugando', 'finalizado'].includes(d.estado) && !dueloConBaja(d));
   const elegido = S.dueloEnPantalla && S.duelos[S.dueloEnPantalla];
   const ronda = elegido?.estado === 'jugando' ? elegido.ronda : null;
   const detalle = elegido ? `<div class="card" style="color:#1C2430;margin-top:12px">
@@ -1475,6 +1477,24 @@ function vistaPantalla() {
 }
 
 // ---------- Profesor: alumnos y jornadas ----------
+async function cambiarBajaAlumno(form) {
+  if (!S.user?.profe) return;
+  const c = S.clase, key = form.elements.alumno.value, ficha = S.alumnos[c]?.[key];
+  if (!ficha) return toast('Selecciona un alumno.');
+  const baja = !ficha.baja;
+  const button = form.querySelector('button');
+  button.disabled = true;
+  try {
+    await store.set(`alumnos/${c}/${key}/baja`, baja || null);
+    toast(baja ? 'Alumno dado de baja.' : 'Alumno reincorporado.');
+  } catch {
+    toast('No se pudo actualizar la lista.');
+  } finally {
+    button.disabled = false;
+    render();
+  }
+}
+
 function vistaAjustes() {
   const n = S.config.numJornadas;
   const jHtml = Array.from({ length: n }, (_, i) => String(i + 1)).map(j => `<tr><td><b>Jornada ${j}</b></td><td>${String(S.config.jornadaActiva) === j ? '<span class="pill p-val">Activa</span>' : `<button class="btn sec sm" onclick="activarJornada('${j}')">Activar</button>`}</td></tr>`).join('');
@@ -1489,6 +1509,14 @@ function vistaAjustes() {
   <button class="btn sec sm" style="margin-top:8px" onclick="nuevaJornada()">➕ Añadir jornada</button>
   <div class="row" style="margin-top:12px"><label class="small">Bloques validados para poder jugar <select onchange="setCfg('minBloques',Number(this.value))">${TODOS.map(n => `<option ${n === minBloques() ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
   <label class="small">Duelos objetivo por alumno (participación) <select onchange="setCfg('objetivoDuelos',Number(this.value))">${[3, 4, 5, 6, 8, 10, 12].map(n => `<option ${n === S.config.objetivoDuelos ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div></div>
+  <details class="card"><summary>Altas y bajas · ${esc(S.clase)}</summary>
+    <p class="small">La baja retira al alumno de la lista activa y conserva sus datos. Selecciona una ficha de baja para reincorporarla.</p>
+    <form class="row" onsubmit="event.preventDefault();cambiarBajaAlumno(this)">
+      <label>Ficha del alumno <select name="alumno" required><option value="">Selecciona un alumno</option>
+      ${fichasDe(S.clase).map(a => `<option value="${esc(a.key)}">${esc(a.nombre)}${a.baja ? ' (de baja)' : ''}</option>`).join('')}</select></label>
+      <button class="btn sec sm">Cambiar estado</button>
+    </form>
+  </details>
   ${DEMO || med.length ? `<details class="card"><summary style="cursor:pointer;font-weight:700">🔒 Ajustes individuales · ${S.clase} ${nMed ? '(' + nMed + ')' : ''}</summary>
   <p class="small" style="margin:8px 0">Solo los ves tú. <b>PRA:</b> en sus duelos le salen las preguntas esenciales y estudia con ellas marcadas con ⭐. <b>ACS:</b> en sus duelos le salen preguntas adaptadas y ve tres opciones en su pantalla mientras responde; en Preguntas estudia el banco adaptado. Para los demás todo es igual: nadie ve etiquetas.</p>
   <table>${med.map(a => `<tr><td>${esc(a.nombre)}</td><td><select onchange="setNivel('${a.key}',this.value)">${['—', 'PRA', 'ACS'].map((l, i) => `<option value="${i}" ${nivelDe(a.key) === i ? 'selected' : ''}>${l}</option>`).join('')}</select></td></tr>`).join('')}</table></details>` : ''}
