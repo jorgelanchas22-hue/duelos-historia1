@@ -733,13 +733,80 @@ function vistaInicio() {
 }
 
 // ---------- Materiales ----------
+const INTRODUCCIONES_DOCENTES = [
+  [
+    "La estabilidad política y las mejoras agrícolas permitieron producir más alimentos y sostener a una población mayor.",
+    "Los excedentes impulsaron el comercio y el crecimiento urbano. Siglos después, las malas cosechas, la peste y las guerras provocaron una fuerte crisis demográfica y social.",
+    "¿Cómo se pasó de una Europa en crecimiento a otra marcada por el hambre y las revueltas?"
+  ],
+  [
+    "La relativa paz, la ampliación de las tierras cultivadas y mejoras como la rotación trienal y el arado de vertedera aumentaron la producción.",
+    "Hubo más alimentos, creció la población y, allí donde faltaban tierras para todos, parte de la población campesina emigró a las ciudades.",
+    "¿Cómo puede una mejora en el campo explicar que crezcan las ciudades?"
+  ],
+  [
+    "Los excedentes agrícolas se vendían en mercados situados junto a rutas, puertos y otros lugares de paso. Allí se instalaron comerciantes y artesanos.",
+    "Crecieron los burgos, se consolidó la burguesía y algunas ciudades obtuvieron fueros que les dieron mayor autonomía.",
+    "¿Qué tiene que pasar para que un mercado habitual acabe convirtiéndose en una ciudad?"
+  ],
+  [
+    "Las rutas comerciales, las ferias y recursos como la letra de cambio facilitaron los intercambios a larga distancia.",
+    "Se expandieron la artesanía y el comercio, y la burguesía ganó riqueza e influencia en el gobierno urbano.",
+    "¿Cómo podía enriquecerse un comerciante sin poseer tierras?"
+  ],
+  [
+    "Los artesanos de un mismo oficio se asociaron para ayudarse y defender sus intereses.",
+    "Los gremios regularon el aprendizaje y el acceso al oficio. Con el tiempo, en muchos casos se hizo más difícil acceder a la categoría de maestro.",
+    "¿A quién beneficiaban las normas del gremio y a quién podían dejar fuera?"
+  ],
+  [
+    "Los reyes se apoyaron en las ciudades y concedieron fueros a cambio de impuestos. También ampliaron sus dominios y reforzaron su autoridad mediante el derecho.",
+    "Los ingresos urbanos ayudaron a financiar ejércitos y a reducir la dependencia de la nobleza. También se desarrollaron instituciones como los Consejos Reales y las Cortes.",
+    "¿Por qué podía interesarles a un rey y a una ciudad llegar a un acuerdo?"
+  ],
+  [
+    "El crecimiento de las ciudades aumentó la demanda de personas que supieran leer, llevar cuentas y ejercer profesiones como el derecho.",
+    "Se desarrollaron escuelas urbanas y surgieron universidades con mayor autonomía. La enseñanza superior siguió al alcance de una parte reducida de la población.",
+    "¿Qué necesitaba aprender el hijo de un comerciante para continuar el negocio familiar?"
+  ],
+  [
+    "Las tierras menos productivas, la reducción de la ganadería y los episodios de sequía o lluvias intensas contribuyeron a las malas cosechas.",
+    "Escaseó el cereal, subieron los precios y hubo hambrunas. La llegada posterior de la peste agravó la pérdida de población en el campo y en las ciudades.",
+    "¿Cómo podía una mala cosecha afectar también a quienes vivían del comercio en la ciudad?"
+  ],
+  [
+    "La epidemia la causó una bacteria. Las rutas comerciales facilitaron su expansión y, ante el desconocimiento del contagio, muchas personas la interpretaron como un castigo divino.",
+    "La elevada mortalidad dejó campos sin trabajar, impulsó medidas de aislamiento y dejó huella en el arte y la literatura.",
+    "¿Cómo influyó lo que la gente creía sobre la peste en su forma de responder a ella?"
+  ],
+  [
+    "El hambre y la carestía agravaron las tensiones. En el campo pesó el aumento de las cargas señoriales. En las ciudades se sumaron el desempleo y la exclusión política.",
+    "Estallaron revueltas campesinas y urbanas, muchas de ellas reprimidas. La violencia también se dirigió contra comunidades judías, como ocurrió en Sevilla en 1391.",
+    "¿Qué tenían en común las revueltas del campo y las de la ciudad y qué reclamaba cada una?"
+  ],
+  [
+    "En la guerra de los Cien Años se cruzaron las disputas territoriales entre Francia e Inglaterra, las pretensiones a la corona francesa y los intereses comerciales.",
+    "La victoria francesa redujo los dominios ingleses en Francia. En ese mismo periodo, la toma de Constantinopla y la difusión de la imprenta marcaron otros cambios asociados al final de la Edad Media.",
+    "¿Qué cambió en el mapa político tras la guerra y qué cambio cultural se produjo en ese mismo siglo?"
+  ]
+];
+
+function introduccionDocente(bloque) {
+  const [causas, consecuencias, pregunta] = INTRODUCCIONES_DOCENTES[bloque];
+  return `<div class="card doc">
+    <h2>Introducción para el profesor</h2>
+    <p><b>Causas.</b> ${esc(causas)}</p>
+    <p><b>Consecuencias.</b> ${esc(consecuencias)}</p>
+    <p><b>Pregunta para abrir la explicación.</b> ${esc(pregunta)}</p>
+  </div>`;
+}
 function vistaMateriales() {
   const b = S.bloqueMat;
   const sel = `<div class="row" style="margin-bottom:10px"><button class="btn ${b === 0 ? '' : 'sec'} sm" onclick="S.bloqueMat=0;render()">General</button>${BLOQUES.map(x => `<button class="btn ${b === x.n ? '' : 'sec'} sm" onclick="S.bloqueMat=${x.n};render()">${x.n}</button>`).join('')}<button class="btn ${b === 'guia' ? '' : 'sec'} sm" onclick="S.bloqueMat='guia';render()">Guía de apuntes</button><button class="btn ${b === 'reg' ? '' : 'sec'} sm" onclick="S.bloqueMat='reg';render()">Reglamento</button></div>`;
   if (b === 'guia') return sel + `<div class="card doc"><h2>📝 Guía para hacer buenos apuntes</h2>${GUIA_HTML}</div>`;
   if (b === 'reg') return sel + `<div class="card doc"><h2>📜 Reglamento</h2>${reglamentoHTML()}</div>`;
-  if (b === 0) return sel + infoGeneral();
-  return sel + infoBloque(BLOQUES[b - 1]);
+  const introduccion = S.user.profe ? introduccionDocente(b) : '';
+  return sel + introduccion + (b === 0 ? infoGeneral() : infoBloque(BLOQUES[b - 1]));
 }
 function cadena(items, cls) { return `<div class="chain ${cls}">${items.map((t, i) => (i ? '<div class="chev">➜</div>' : '') + `<div>${esc(t)}</div>`).join('')}</div>`; }
 function infoGeneral() {
