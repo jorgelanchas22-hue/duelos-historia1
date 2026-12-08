@@ -532,8 +532,20 @@ async function elegirPregunta(d, qid) {
     c.ronda = { n: c.ronda.n, fase: 'responder', qid, intento: 1 }; return c;
   });
 }
+async function marcarPreguntaLeida(d, n, qid) {
+  try {
+    await store.tx(dref(d), c => {
+      if (!c || c.estado !== 'jugando' || c.preguntador !== S.user.key ||
+          c.ronda?.fase !== 'responder' || c.ronda.n !== n || c.ronda.qid !== qid || c.ronda.leida) return undefined;
+      c.ronda.leida = true;
+      return c;
+    });
+  } catch {
+    toast('No se pudo marcar la pregunta como leída. Inténtalo otra vez.');
+  }
+}
 async function respondio(d, como) {
-  await store.tx(dref(d), c => (c && c.estado === 'jugando' && c.ronda.fase === 'responder' && c.preguntador !== S.user.key) ? (c.ronda.respondio = como, c) : undefined);
+  await store.tx(dref(d), c => (c && c.estado === 'jugando' && c.ronda.fase === 'responder' && c.ronda.leida && !c.ronda.respondio && c.preguntador !== S.user.key) ? (c.ronda.respondio = como, c) : undefined);
 }
 async function revelar(d) {
   await store.tx(dref(d), c => (c && c.estado === 'jugando' && c.ronda.fase === 'responder' && c.ronda.respondio && c.preguntador === S.user.key) ? (c.ronda.fase = 'revelado', c) : undefined);
@@ -1170,10 +1182,16 @@ function vistaDuelo() {
     } else cuerpo = `<p style="font-size:1.1rem">⏳ <b>${esc(preg)}</b> está eligiendo una pregunta para ti. Cierra el libro y prepárate.</p>`;
   } else {
     const q = qOf(ron.qid);
-    cuerpo = `<div class="small">Bloque ${q.bloque} · pregunta ${esc(preg)}, responde ${esc(resp)}</div><div class="enun">${esc(q.enunciado)}</div>`;
-    if (!soyPreg && ron.fase === 'responder' && q.opciones) cuerpo += `<div class="band" style="background:#F3F4F6"><div class="small" style="margin-bottom:6px">Piensa en cuál es:</div>${q.opciones.map((o, i) => `<div style="font-size:1.1rem;margin:4px 0"><b>${'abc'[i]})</b> ${esc(o)}</div>`).join('')}</div>`;
+    const preguntaPendiente = ron.fase === 'responder' && !ron.respondio;
+    const mostrarEnunciado = preguntaPendiente && (soyPreg ? !ron.leida : ron.leida && q.opciones);
+    cuerpo = `<div class="small">Bloque ${q.bloque} · pregunta ${esc(preg)}, responde ${esc(resp)}</div>`;
+    if (mostrarEnunciado) cuerpo += `<div class="enun">${esc(q.enunciado)}</div>`;
+    if (!soyPreg && preguntaPendiente && ron.leida && q.opciones) cuerpo += `<div class="band" style="background:#F3F4F6"><div class="small" style="margin-bottom:6px">Piensa en cuál es:</div>${q.opciones.map((o, i) => `<div style="font-size:1.1rem;margin:4px 0"><b>${'abc'[i]})</b> ${esc(o)}</div>`).join('')}</div>`;
     if (ron.fase === 'responder') {
-      if (!soyPreg) cuerpo += ron.respondio ? `<p class="ok">Has dicho: ${ron.respondio === 'si' ? 'ya he respondido' : 'no lo sé'}. Ahora ${esc(preg)} dice su respuesta.</p>` : `<p>Responde <b>en voz alta</b>, de memoria. Después pulsa:</p><div class="grid2"><button class="btn big" onclick='respondio(${JSON.stringify({ id: d.id })},"si")'>Ya he respondido</button><button class="btn big sec" onclick='respondio(${JSON.stringify({ id: d.id })},"no")'>No lo sé</button></div>`;
+      if (!soyPreg && !ron.leida && !ron.respondio) cuerpo += '<p>Escucha la pregunta. Cuando tu compañero la marque como leída, podrás indicar si has respondido.</p>';
+      else if (!soyPreg) cuerpo += ron.respondio ? `<p class="ok">Has dicho: ${ron.respondio === 'si' ? 'ya he respondido' : 'no lo sé'}. Ahora ${esc(preg)} dice su respuesta.</p>` : `<p>Responde <b>en voz alta</b>, de memoria. Después pulsa:</p><div class="grid2"><button class="btn big" onclick='respondio(${JSON.stringify({ id: d.id })},"si")'>Ya he respondido</button><button class="btn big sec" onclick='respondio(${JSON.stringify({ id: d.id })},"no")'>No lo sé</button></div>`;
+      else if (preguntaPendiente && !ron.leida) cuerpo += `<p>Lee la pregunta en voz alta. Después oculta el enunciado.</p>
+        <button class="btn big" onclick='marcarPreguntaLeida(${JSON.stringify({ id: d.id })},${ron.n},${JSON.stringify(ron.qid)})'>Ya he leído la pregunta</button>`;
       else cuerpo += !ron.respondio ? `<p>⏳ Esperando a que ${esc(R)} responda…</p>` : `<div class="aviso">${esc(R)} ${ron.respondio === 'si' ? 'ya ha respondido' : 'no lo sabe'}. <b>Ahora di tú tu respuesta en voz alta</b> (solo cuenta si tu compañero ha fallado).</div><button class="btn big blue" onclick='revelar(${JSON.stringify({ id: d.id })})'>👁️ Mostrar solución</button>`;
     } else {
       const voto = ((ron.votos || {})[me]);
@@ -1429,7 +1447,7 @@ function faseEnDirecto(d) {
   if (d.estado === 'finalizado') return 'Confirmando resultado';
   if (d.estado === 'confirmado') return 'Resultado confirmado';
   if (d.estado === 'revision') return 'Pendiente de revisión';
-  const fase = { elegir: 'Eligiendo pregunta', responder: d.ronda?.respondio ? 'Respuesta dada' : 'Respondiendo', votar: 'Valorando la respuesta' };
+  const fase = { elegir: 'Eligiendo pregunta', responder: d.ronda?.respondio ? 'Respuesta dada' : d.ronda?.leida ? 'Respondiendo' : 'Leyendo la pregunta', revelado: 'Valorando la respuesta' };
   return fase[d.ronda?.fase] || 'En juego';
 }
 
