@@ -520,7 +520,7 @@ async function elegirInicio(d, quien) {
     if (!c || c.estado !== 'ppt') return undefined;
     c.ppt = c.ppt || {}; c.ppt[me] = quien;
     if (c.ppt[c.a] && c.ppt[c.b]) {
-      if (c.ppt[c.a] === c.ppt[c.b]) { c.estado = 'jugando'; c.preguntador = c.ppt[c.a]; c.marcador = { [c.a]: 0, [c.b]: 0 }; c.ronda = { n: 1, fase: 'elegir', intento: 1 }; delete c.ppt; }
+      if (c.ppt[c.a] === c.ppt[c.b]) { c.estado = 'jugando'; c.preguntador = c.ppt[c.a]; c.empieza = c.ppt[c.a]; c.inicio = Date.now(); c.marcador = { [c.a]: 0, [c.b]: 0 }; c.ronda = { n: 1, fase: 'elegir', intento: 1 }; delete c.ppt; }
       else { c.pptError = true; delete c.ppt; }
     } else c.pptError = false;
     return c;
@@ -564,13 +564,13 @@ async function votar(d, caso) {
     if (va === vb) {
       const gana = va === 'preg' ? preg : resp;
       c.marcador[gana] = (c.marcador[gana] || 0) + 1; c.usadas[c.ronda.qid] = true;
-      c.hist['r' + c.ronda.n] = { n: c.ronda.n, qid: c.ronda.qid, preguntador: preg, caso: va, gana };
+      c.hist['r' + c.ronda.n] = { n: c.ronda.n, qid: c.ronda.qid, preguntador: preg, caso: va, gana, ts: Date.now(), ...(c.ronda.respondio ? { dijo: c.ronda.respondio } : {}) };
       if (c.marcador[gana] >= 3) { c.estado = 'finalizado'; c.ganador = gana; delete c.ronda; return c; }
     } else if ((c.ronda.intento || 1) === 1) {
       c.ronda.intento = 2; c.ronda.votos = {}; c.ronda.aviso = true; return c;
     } else {
       c.usadas[c.ronda.qid] = true;
-      c.hist['r' + c.ronda.n] = { n: c.ronda.n, qid: c.ronda.qid, preguntador: preg, anulada: true, votos: { ...c.ronda.votos } };
+      c.hist['r' + c.ronda.n] = { n: c.ronda.n, qid: c.ronda.qid, preguntador: preg, anulada: true, votos: { ...c.ronda.votos }, ts: Date.now(), ...(c.ronda.respondio ? { dijo: c.ronda.respondio } : {}) };
       incid = { tipo: 'pregunta', duelo: d.id, qid: c.ronda.qid, votos: { ...c.ronda.votos }, ts: Date.now() };
     }
     c.preguntador = resp; c.ronda = { n: c.ronda.n + 1, fase: 'elegir', intento: 1 };
@@ -578,11 +578,19 @@ async function votar(d, caso) {
   });
   if (incid) await store.set(`incidencias/${S.clase}/${d.id}_${incid.qid}`, { ...incid, estado: 'abierta' });
 }
+// ---------- Firma del acta (un toque, con la cuenta del colegio) ----------
+function padFirma(d, gane, R) {
+  const per = d.marcador ? Math.min(...Object.values(d.marcador)) : 0;
+  return `<div style="background:#F8FAFC;border:2px solid #CBD5E1;border-radius:12px;padding:12px;margin-top:10px">
+  <p class="small" style="margin-bottom:8px">Al firmar dices que <b>estás de acuerdo</b> con el duelo y su resultado (${gane ? 'has ganado' : 'ha ganado ' + esc(R)} 3–${per}).</p>
+  <button class="btn big" onclick='confirmar(${JSON.stringify({ id: d.id })})'>✍️ Firmo el acta: estoy de acuerdo</button></div>`;
+}
 async function confirmar(d) {
   const me = S.user.key;
   await store.tx(dref(d), c => {
     if (!c || c.estado !== 'finalizado') return undefined;
     c.conf = c.conf || {}; c.conf[me] = true;
+    c.firmas = c.firmas || {}; c.firmas[me] = { ts: Date.now(), email: S.user.email || '' };
     if (c.conf[c.a] && c.conf[c.b]) { const per = c.ganador === c.a ? c.b : c.a; c.estado = 'confirmado'; c.resultado = { ganador: c.ganador, perdedor: per, marcador: `3–${c.marcador[per]}`, ts: Date.now() }; }
     return c;
   });
@@ -1187,8 +1195,8 @@ function vistaDuelo() {
   if (d.estado === 'finalizado' || d.estado === 'revision') {
     const gane = d.ganador === me, conf = (d.conf || {})[me];
     return `<div class="card">${head}${sc}<div class="${gane ? 'ok' : 'aviso'}" style="text-align:center;font-size:1.2rem">${gane ? '🏆 ¡Has ganado!' : '💪 Ha ganado ' + esc(R)} · ${gane ? '+3' : '+1'} puntos de liga</div>
-    ${d.estado === 'revision' ? '<div class="aviso">Pendiente de revisión del profesor.</div>' : conf ? `<p class="ok">Has confirmado el resultado. Esperando a ${esc(R)}…</p>` : `<button class="btn big" onclick='confirmar(${JSON.stringify({ id: d.id })})'>✅ Confirmo el resultado</button><button class="btn sec" style="margin-top:8px" onclick='pedirRevision(${JSON.stringify({ id: d.id })})'>No estoy de acuerdo: pedir revisión al profesor</button>`}
-    ${historial(d)}</div>`;
+    ${d.estado === 'revision' ? '<div class="aviso">Pendiente de revisión del profesor.</div>' : conf ? `<p class="ok">Has firmado el acta y confirmado el resultado. Esperando a ${esc(R)}…</p>` : `${padFirma(d, gane, R)}<button class="btn sec" style="margin-top:8px" onclick='pedirRevision(${JSON.stringify({ id: d.id })})'>No estoy de acuerdo: pedir revisión al profesor</button>`}
+    ${historial(d)}<p style="margin-top:8px"><button class="btn sec sm" onclick="actaDuelo('${esc(d.id)}')">📄 Ver acta del duelo</button></p></div>`;
   }
   // jugando
   const ron = d.ronda, soyPreg = d.preguntador === me, preg = corto(nombreDe(d.preguntador)), resp = soyPreg ? R : YO;
@@ -1244,7 +1252,7 @@ function vistaLiga() {
     <h3>Pendientes (${yo.pendientes.length})</h3><div class="row">${yo.pendientes.map(p => { const fr = faltaBloques(p.rival.key).length, ocup = dueloActivoDe(p.rival.key);
       return `<div style="border:2px solid #E5E7EB;border-radius:10px;padding:8px;min-width:200px"><b>${esc(corto(p.rival.nombre))}</b><div class="small">${fr ? 'Le faltan bloques por validar' : ocup ? 'Está en otro duelo' : 'Disponible'}</div>
       <button class="btn sm" style="margin-top:6px" ${falt.length || fr || ocup || activo ? 'disabled' : ''} onclick="retar('${p.rival.key}')">Retar</button></div>`; }).join('') || '<span class="small">¡No te quedan duelos pendientes!</span>'}</div>`}
-    <h3>Ya jugados</h3><table>${yo.jugados.map(j => `<tr><td>${esc(corto(j.rival.nombre))}</td><td>${j.gane ? '🏆 Victoria' : 'Derrota'}</td><td>${j.gane ? j.d.resultado.marcador : j.d.resultado.marcador.split('–').reverse().join('–')}</td><td>+${j.gane ? 3 : 1}</td></tr>`).join('') || '<tr><td class="small">Aún ninguno</td></tr>'}</table></div>`;
+    <h3>Ya jugados</h3><table>${yo.jugados.map(j => `<tr><td>${esc(corto(j.rival.nombre))}</td><td>${j.gane ? '🏆 Victoria' : 'Derrota'}</td><td>${j.gane ? j.d.resultado.marcador : j.d.resultado.marcador.split('–').reverse().join('–')}</td><td>+${j.gane ? 3 : 1}</td><td><button class="btn sec sm" onclick="actaDuelo('${esc(j.d.id)}')">📄 Acta</button></td></tr>`).join('') || '<tr><td class="small">Aún ninguno</td></tr>'}</table></div>`;
   }
   return mio + `<div class="card"><h2>🏆 Clasificación ${S.clase}</h2><p class="small" style="margin-bottom:8px">Ordenada por puntos de liga (victoria 3 · derrota 1). Si hay empate, por el % de puntos en los duelos jugados.</p>
   <table><tr><th>#</th><th>Alumno</th><th>Jugados</th><th>V</th><th>D</th><th>Puntos</th><th>%</th></tr>
@@ -1376,7 +1384,7 @@ function vistaIncidencias() {
   ${inc.map(i => { const d = S.duelos[i.duelo] || {}; const ns = (i.duelo || '').split('|').map(k => corto(nombreDe(k))).join(' vs ');
     return `<div style="border:2px solid ${i.estado === 'abierta' ? '#FACC15' : '#E5E7EB'};border-radius:10px;padding:10px;margin-bottom:8px"><b>${esc(ns)}</b> · ${new Date(i.ts).toLocaleString('es-ES')} · ${i.estado === 'abierta' ? '<span class="pill p-rev">Abierta</span>' : '<span class="pill p-val">Resuelta</span>'}
     ${i.tipo === 'pregunta' ? `<p>Pregunta ${i.qid} anulada: no se pusieron de acuerdo (${Object.entries(i.votos || {}).map(([k, v]) => esc(corto(nombreDe(k))) + ': ' + ({ resp: 'acertó quien respondía', preg: 'acertó quien preguntaba', ninguno: 'fallaron los dos' })[v]).join(' · ')}).</p><p class="small">${esc(qOf(i.qid).enunciado)}</p>` : `<p>Desacuerdo con el resultado final (${d.marcador ? Object.entries(d.marcador).map(([k, v]) => esc(corto(nombreDe(k))) + ' ' + v).join(' – ') : ''}). Motivo: ${esc(i.motivo || '—')}</p>`}
-    <div class="row">${i.tipo === 'resultado' && d.estado === 'revision' ? `<button class="btn sm" onclick="validarResultado('${i.duelo}');resolverIncidencia('${i.id}')">Validar resultado</button><button class="btn red sm" onclick="anularDuelo('${i.duelo}');resolverIncidencia('${i.id}')">Anular duelo (se repite)</button>` : ''}
+    <div class="row">${S.duelos[i.duelo] ? `<button class="btn sec sm" onclick="actaDuelo('${esc(i.duelo)}')">📄 Acta</button>` : ''}${i.tipo === 'resultado' && d.estado === 'revision' ? `<button class="btn sm" onclick="validarResultado('${i.duelo}');resolverIncidencia('${i.id}')">Validar resultado</button><button class="btn red sm" onclick="anularDuelo('${i.duelo}');resolverIncidencia('${i.id}')">Anular duelo (se repite)</button>` : ''}
     ${i.estado === 'abierta' ? `<button class="btn sec sm" onclick="resolverIncidencia('${i.id}')">Marcar como resuelta</button>` : ''}</div></div>`; }).join('')}</div>`;
 }
 
@@ -1387,7 +1395,7 @@ function vistaResultados() {
   <div style="overflow-x:auto"><table><tr><th>Alumno</th><th>Apuntes</th><th>Aciertos</th><th>Jugados</th><th>Faltas</th><th>C1 Apuntes</th><th>C2 Aprendizaje</th><th>C3 Participación</th><th>Nota</th><th>Liga</th><th></th></tr>
   ${cl.map(x => `<tr><td>${esc(corto(x.nombre))}</td><td>${x.val}/10</td><td>${x.intentos ? `${x.aciertos}/${x.intentos} (${Math.round(x.aciertos / x.intentos * 100)}%)` : '—'}</td><td>${x.jugados.length}</td><td>${x.faltas}</td><td>${x.rub.ap}</td><td>${x.rub.ac ?? '—'}</td><td>${x.prueba ? '—' : x.rub.pa}</td><td><b>${x.prueba ? '—' : x.rub.nota}</b></td><td class="small">${x.V}V ${x.D}D · ${x.pts} pts</td><td>${x.prueba ? `<button class="btn sm" style="background:#B45309" onclick="pruebaAlternativa('${x.key}')">📝 Prueba</button>` : ''}</td></tr>`).join('')}</table></div>
   <p class="small" style="margin-top:8px">Quien va a prueba alternativa no tiene nota de participación: pon la nota de la prueba en su lugar.</p>
-  <button class="btn sec sm" style="margin-top:10px" onclick="exportarCSV()">⬇️ Exportar CSV</button></div>`;
+  <button class="btn sec sm" style="margin-top:10px" onclick="exportarCSV()">⬇️ Exportar CSV</button></div>${listaActas()}`;
 }
 function exportarCSV() {
   const cl = clasificacion(S.clase).slice().sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')), rows = [['Alumno', 'Email', 'Medida', 'Apuntes validados', 'Aciertos', 'Intentos', 'Faltas', 'Jugados', 'Victorias', 'Derrotas', 'Puntos liga', 'C1 Apuntes', 'C2 Aprendizaje', 'C3 Participación', 'Nota', 'Prueba alternativa']];
@@ -1409,6 +1417,61 @@ function pruebaAlternativa(k) {
   <div class="salto"></div><h2>Solucionario (profesor) · ${esc(corto(al))}</h2><ol>${sel.map((q, i) => item(q, i, true)).join('')}</ol>
   <p style="font-size:12px">Cada pregunta vale 1 punto: 1 si están las ideas mínimas, 0,5 si están a medias, 0 si no.</p></body></html>`);
   w.document.close();
+}
+
+// ---------- Actas de duelo ----------
+const ESTADO_ACTA = { invitado: 'Invitación sin aceptar', ppt: 'Sin empezar', jugando: 'En juego', finalizado: 'Terminado, pendiente de confirmar', revision: 'Pendiente de revisión del profesor', confirmado: 'Resultado confirmado' };
+function listaActas() {
+  const ds = Object.entries(S.duelos).map(([id, d]) => ({ id, ...d })).filter(d => ['finalizado', 'revision', 'confirmado'].includes(d.estado))
+    .sort((a, b) => ((b.resultado || {}).ts || b.ts || 0) - ((a.resultado || {}).ts || a.ts || 0));
+  return `<details class="card"><summary><b>📄 Actas de los duelos · ${S.clase} (${ds.length})</b></summary>
+  <p style="margin-top:8px"><button class="btn sm" onclick="actaGrupo()">🖨️ Acta de todos los duelos del grupo (una hoja)</button></p>
+  ${ds.length ? `<table style="margin-top:8px"><tr><th>Fecha</th><th>J</th><th>Duelo</th><th>Resultado</th><th>Estado</th><th></th></tr>${ds.map(d => { const m = d.marcador || {};
+    return `<tr><td class="small">${new Date((d.resultado || {}).ts || d.ts || Date.now()).toLocaleDateString('es-ES')}</td><td>${esc(d.jornada || '')}</td><td>${esc(corto(nombreDe(d.a)))} vs ${esc(corto(nombreDe(d.b)))}</td><td>${m[d.a] || 0}–${m[d.b] || 0}</td><td class="small">${ESTADO_ACTA[d.estado] || ''}</td><td><button class="btn sec sm" onclick="actaDuelo('${esc(d.id)}')">📄 Acta</button></td></tr>`; }).join('')}</table>` : '<p class="small" style="margin-top:8px">Aún no hay duelos terminados.</p>'}</details>`;
+}
+const fFecha = t => t ? new Date(t).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+const CSS_ACTA = `body{font-family:Arial,Helvetica,sans-serif;max-width:820px;margin:20px auto;color:#1C2430;font-size:13px;padding:0 14px}
+  h1{font-size:18px;margin:0 0 2px}.small{font-size:11px;color:#555}table{width:100%;border-collapse:collapse;margin-top:8px}
+  td,th{border:1px solid #CBD5E1;padding:4px 6px;text-align:left;vertical-align:top}th{background:#EEF2F7}.c{text-align:center}
+  .ok{color:#166534;font-weight:bold}.no{color:#A33A2A}.bar{margin-bottom:10px}button{font-size:14px;padding:6px 12px;cursor:pointer}
+  @media print{.bar{display:none}body{margin:0}tr{page-break-inside:avoid}}`;
+function firmaTxt(d, k) {
+  const fi = (d.firmas || {})[k];
+  if (fi) return `<span class="ok">✔ Firmado</span> <span class="small">${fFecha(fi.ts)}</span>`;
+  if (vals(S.incidencias).some(i => i.duelo === d.id && i.tipo === 'resultado' && i.por === k)) return '<span class="no">Pidió revisión</span>';
+  return (d.conf || {})[k] ? '<span class="ok">✔ Conforme</span>' : '<span class="no">Sin firmar</span>';
+}
+function abrirHoja(titulo, cuerpo) {
+  const w = window.open('', '_blank'); if (!w) return toast('Permite las ventanas emergentes para ver el acta.');
+  w.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>${titulo}</title><style>${CSS_ACTA}</style></head><body>
+  <div class="bar"><button onclick="print()">🖨️ Imprimir / Guardar en PDF</button></div>${cuerpo}</body></html>`);
+  w.document.close();
+}
+// Acta de un duelo: lo justo
+function actaDuelo(id) {
+  const d0 = S.duelos[id]; if (!d0) return toast('No se encuentra ese duelo.');
+  const d = { id, ...d0 }, A = d.a, B = d.b, C = k => esc(corto(nombreDe(k)));
+  if (!S.user.profe && A !== S.user.key && B !== S.user.key) return toast('Solo puedes ver las actas de tus duelos.');
+  const h = vals(d.hist).sort((x, y) => x.n - y.n), marc = { [A]: 0, [B]: 0 }, m = d.marcador || marc;
+  const gan = (d.resultado || {}).ganador || d.ganador, per = gan ? (gan === A ? B : A) : null;
+  const filas = h.map(x => { if (!x.anulada) marc[x.gana]++; const q = qOf(x.qid);
+    return `<tr><td class="c">${x.n}</td><td>${esc(q.enunciado)}</td><td>${C(x.preguntador)}</td><td>${x.anulada ? '⚠️ Anulada' : C(x.gana)}</td><td class="c">${marc[A]}–${marc[B]}</td></tr>`; }).join('');
+  abrirHoja(`Acta · ${C(A)} vs ${C(B)}`, `<h1>⚔️ Acta de duelo · ${C(A)} vs ${C(B)}</h1>
+  <div class="small">Duelos en el aula · Tema 6 · GeH 2.º ESO · ${esc(S.clase)} · Jornada ${esc(d.jornada || '—')} · ${fFecha((d.resultado || {}).ts || d.inicio || d.ts)}</div>
+  <p style="font-size:15px;margin:10px 0">${gan ? `🏆 Gana <b>${C(gan)}</b> 3–${m[per] || 0}` : `Marcador: ${m[A] || 0}–${m[B] || 0} (${esc(ESTADO_ACTA[d.estado] || '')})`}${d.resultado && d.resultado.porProfesor ? ' · validado por el profesor' : ''}</p>
+  ${h.length ? `<table><tr><th class="c">Turno</th><th>Pregunta</th><th>Quién pregunta</th><th>Punto para</th><th class="c">${C(A)}–${C(B)}</th></tr>${filas}</table>` : ''}
+  <table><tr><th colspan="2">Conformidad: firmando, el alumno declara que está de acuerdo con el duelo y su resultado</th></tr>
+  <tr><td>${C(A)}</td><td>${firmaTxt(d, A)}</td></tr><tr><td>${C(B)}</td><td>${firmaTxt(d, B)}</td></tr></table>`);
+}
+// Hoja de todos los duelos del grupo (para el profesor)
+function actaGrupo() {
+  const ds = Object.entries(S.duelos).map(([id, d]) => ({ id, ...d })).filter(d => ['finalizado', 'revision', 'confirmado'].includes(d.estado))
+    .sort((a, b) => (Number(a.jornada) || 0) - (Number(b.jornada) || 0) || ((a.resultado || {}).ts || a.ts || 0) - ((b.resultado || {}).ts || b.ts || 0));
+  const C = k => esc(corto(nombreDe(k)));
+  abrirHoja(`Actas · ${esc(S.clase)}`, `<h1>⚔️ Acta de los duelos · ${esc(S.clase)}</h1><div class="small">Duelos en el aula · Tema 6 · GeH 2.º ESO · ${ds.length} duelos · generada ${fFecha(Date.now())}</div>
+  <table><tr><th class="c">J</th><th>Fecha</th><th>Ganador</th><th class="c">Res.</th><th>Perdedor</th><th>Firma ganador</th><th>Firma perdedor</th></tr>
+  ${ds.map(d => { const m = d.marcador || {}, g = (d.resultado || {}).ganador || d.ganador || d.a, p = g === d.a ? d.b : d.a;
+    return `<tr><td class="c">${esc(d.jornada || '')}</td><td class="small">${fFecha((d.resultado || {}).ts || d.ts)}</td><td><b>${C(g)}</b></td><td class="c">${m[g] || 0}–${m[p] || 0}</td><td>${C(p)}</td><td>${firmaTxt(d, g)}</td><td>${firmaTxt(d, p)}</td></tr>`; }).join('') || '<tr><td colspan="7">Aún no hay duelos terminados.</td></tr>'}</table>`);
 }
 
 // ---------- Profesor: parejas ----------
