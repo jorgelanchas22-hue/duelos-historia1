@@ -621,23 +621,23 @@ function formFotos(b, solicitado) {
   const fs = fotosPend[b] || [];
   const lista = fs.map((f, i) => `<span class="chip">📷 Foto ${i + 1} <button type="button" class="btn sec sm" style="padding:0 6px" onclick="quitarFoto(${b},${i})" aria-label="Quitar foto ${i + 1}">✕</button></span>`).join(' ');
   return `<form data-upload onsubmit="event.preventDefault();solicitarRevision(${b},this)">
-      ${fs.length < 2 ? `<label>${fs.length ? 'Añadir la segunda foto (opcional)' : 'Una o dos fotos'} <input type="file" accept="image/*" multiple onchange="anadirFotos(${b},this)"></label>` : ''}
+      ${fs.length < 3 ? `<label>${fs.length ? 'Añadir otra foto (opcional)' : 'De una a tres fotos'} <input type="file" accept="image/*" multiple onchange="anadirFotos(${b},this)"></label>` : ''}
       ${lista ? `<div style="margin:4px 0">${lista}</div>` : ''}
       <button class="btn sec sm" ${fs.length ? '' : 'style="opacity:.5"'}>${solicitado ? 'Reemplazar entrega' : 'Enviar apuntes'}</button></form>`;
 }
 function anadirFotos(b, input) {
   const nuevas = Array.from(input.files || []);
   const fs = (fotosPend[b] || []).concat(nuevas);
-  if (fs.length > 2) toast('Solo caben dos fotos por bloque. Se han guardado las dos primeras.');
-  fotosPend[b] = fs.slice(0, 2);
+  if (fs.length > 3) toast('Solo caben tres fotos por bloque. Se han guardado las tres primeras.');
+  fotosPend[b] = fs.slice(0, 3);
   input.value = '';
   input.blur();
   render();
 }
 function quitarFoto(b, i) { (fotosPend[b] || []).splice(i, 1); render(); }
 async function solicitarRevision(b, form) {
-  const files = (fotosPend[b] || []).slice(0, 2);
-  if (files.length < 1) { toast('Añade una o dos fotos.'); return; }
+  const files = (fotosPend[b] || []).slice(0, 3);
+  if (files.length < 1) { toast('Añade de una a tres fotos.'); return; }
   const button = form.querySelector('button');
   if (button.disabled) return;
   button.disabled = true;
@@ -650,7 +650,7 @@ async function solicitarRevision(b, form) {
     const current = await store.get('apuntes/' + base);
     if (current?.estado === 'validado') throw Error('Este bloque ya está validado.');
     await store.update({
-      ['fotosApuntes/' + base]: { primera: photos[0], ...(photos[1] ? { segunda: photos[1] } : {}) },
+      ['fotosApuntes/' + base]: { primera: photos[0], ...(photos[1] ? { segunda: photos[1] } : {}), ...(photos[2] ? { tercera: photos[2] } : {}) },
       ['apuntes/' + base]: { estado: current?.estado || 'pendiente', solicitado: true, ts: Date.now() }
     });
     toast('Entrega del bloque ' + b + ' recibida. Pendiente de revisión.');
@@ -950,7 +950,7 @@ function vistaApuntes() {
   const filas = (seleccionado ? [seleccionado] : BLOQUES).map(x => { const a = (S.apuntes[k] || {})[x.n] || {}; const e = a.estado || 'pendiente';
     return `<tr><td><b>${x.n}</b>. ${esc(x.t)}<div class="small">Págs. ${x.pg}</div></td><td>${pill(e)}${a.solicitado && e !== 'validado' ? ' <span class="pill p-sol">Revisión pedida</span>' : ''}${notas[x.n] && e === 'revision' ? `<div class="small" style="margin-top:4px;white-space:pre-line">✏️ ${esc(notas[x.n])}</div>` : ''}</td>
     <td>${e === 'validado' ? `<button class="btn sm" onclick="S.bloquePreg=${x.n};ir('preguntas')">Ver preguntas</button>` : `${formFotos(x.n, a.solicitado)}`}</td></tr>`; }).join('');
-  return `<div class="card"><h2>📝 Mis apuntes</h2>${seleccionado ? `<button class="btn sec sm" onclick="S.bloqueApunte=null;render()">Ver todos los bloques</button>` : ''}<p class="small" style="margin-bottom:8px">Los apuntes se hacen en el cuaderno. Cuando termines un bloque, envía una o dos fotos legibles. Las preguntas aparecen cuando el profesor valida la entrega.</p>${recordatorioEvaluacion('apuntes')}<table><tr><th>Bloque</th><th>Estado</th><th></th></tr>${filas}</table></div>`;
+  return `<div class="card"><h2>📝 Mis apuntes</h2>${seleccionado ? `<button class="btn sec sm" onclick="S.bloqueApunte=null;render()">Ver todos los bloques</button>` : ''}<p class="small" style="margin-bottom:8px">Los apuntes se hacen en el cuaderno. Cuando termines un bloque, envía de una a tres fotos legibles. Las preguntas aparecen cuando el profesor valida la entrega.</p>${recordatorioEvaluacion('apuntes')}<table><tr><th>Bloque</th><th>Estado</th><th></th></tr>${filas}</table></div>`;
 }
 const pill = e => `<span class="pill ${e === 'validado' ? 'p-val' : e === 'revision' ? 'p-rev' : 'p-pend'}">${e === 'validado' ? 'Validado' : e === 'revision' ? 'Necesita revisión' : 'Pendiente'}</span>`;
 
@@ -1294,7 +1294,7 @@ async function abrirApunte(k, b, seguir = false) {
   const validate = document.getElementById('validarFoto');
   try {
     const photos = await store.get(`fotosApuntes/${S.clase}/${k}/${b}`);
-    const images = [photos?.primera, photos?.segunda].filter(src => /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(src || ''));
+    const images = [photos?.primera, photos?.segunda, photos?.tercera].filter(src => /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(src || ''));
     container.textContent = images.length ? '' : 'Este bloque todavía no tiene fotos.';
     for (const src of images) {
       const img = new Image();
