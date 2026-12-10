@@ -991,13 +991,21 @@ function vistaGotico() {
     <ul id="gotico-obras">${S.user.profe ? '' : obrasGoticoHTML(numeroPropio)}</ul>
     ${S.user.profe ? `<form class="card" id="gotico-puntuacion" data-keep hidden onsubmit="event.preventDefault();guardarPuntuacionGotico(this)">
       <h3>Puntuación de Patrimonio</h3>
-      <p>Introduce el total que dejó Patrimonio en su comentario del Padlet.</p>
-      <label>Total sobre 8 <input name="puntos" type="number" min="0" max="8" step="1" required></label>
-      <button class="btn sm" type="submit">Guardar puntuación</button>
+      <p>Introduce las puntuaciones de Padlet, separadas por espacios. Cada número es un voto de Patrimonio. Puedes guardar también la nota definitiva.</p>
+      <label>Votos sobre 8 <input name="votos" type="text" placeholder="6 7 5" aria-describedby="gotico-votos-ayuda"></label>
+      <small id="gotico-votos-ayuda">Un voto por revisión. Recomendación: al menos dos revisiones por trabajo.</small>
+      <label>Nota final sobre 10 <input name="final" type="number" min="0" max="10" step="0.01"></label>
+      <button class="btn sm" type="submit">Guardar resultados</button>
       <span role="status"></span>
-    </form>` : `<section class="card">
-      <h3>Puntuación de Patrimonio</h3>
-      <p>${Number.isInteger(S.notas[S.user.key]?.gotico?.puntos) ? `<strong>${S.notas[S.user.key].gotico.puntos}/8</strong>` : 'Pendiente de revisión.'}</p>
+    </form>
+    <section class="card"><h3>Notas del trabajo · ${esc(S.clase)}</h3>
+      <div style="overflow-x:auto"><table>
+        <thead><tr><th>Alumno</th><th>Votos</th><th>Media de Patrimonio</th><th>Nota final</th></tr></thead>
+        <tbody>${lista.map((a, i) => `<tr id="gotico-nota-${i+1}"><td>${esc(a.nombre)}</td>${celdasNotaGotico(S.notas[a.key]?.gotico)}</tr>`).join('')}</tbody>
+      </table></div>
+    </section>` : `<section class="card">
+      <h3>Resultados del trabajo</h3>
+      <p>${resumenNotaGotico(S.notas[S.user.key]?.gotico)}</p>
       <p>Consulta el comentario de revisión en el Padlet de tu clase. El profesorado pone la nota final.</p>
     </section>`}
     <p>El trabajo final es individual. Prepara una cartulina digital en vertical, con una imagen por apartado y un audio de 1–2 minutos.</p>
@@ -1032,26 +1040,57 @@ function mostrarObrasGotico() {
   const alumno = alumnosDe(S.clase)[numero - 1];
   const form = document.getElementById('gotico-puntuacion');
   form.hidden = !alumno;
-  form.elements.puntos.value = alumno ? S.notas[alumno.key]?.gotico?.puntos ?? '' : '';
+  const nota = alumno ? S.notas[alumno.key]?.gotico : null;
+  form.elements.votos.value = nota?.votos ? vals(nota.votos).join(' ') : Number.isFinite(nota?.puntos) ? String(nota.puntos) : '';
+  form.elements.final.value = nota?.final ?? '';
   form.querySelector('[role="status"]').textContent = '';
+}
+
+function celdasNotaGotico(nota) {
+  const votos = vals(nota?.votos || {});
+  const media = votos.length ? votos.reduce((suma, voto) => suma + voto, 0) / votos.length : nota?.puntos;
+  const total = votos.length || (Number.isFinite(nota?.puntos) ? 1 : 0);
+  const formato = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 });
+  return `<td>${total}</td><td>${Number.isFinite(media) ? formato.format(media) + '/8' : 'Pendiente'}</td><td>${Number.isFinite(nota?.final) ? formato.format(nota.final) + '/10' : 'Pendiente'}</td>`;
+}
+
+function resumenNotaGotico(nota) {
+  const [votos, media, final] = [...celdasNotaGotico(nota).matchAll(/<td>(.*?)<\/td>/g)].map(m => m[1]);
+  return `Patrimonio: <strong>${media}</strong> (${votos} ${votos === '1' ? 'voto' : 'votos'})<br>Nota final: <strong>${final}</strong>`;
 }
 
 async function guardarPuntuacionGotico(form) {
   if (!S.user?.profe) return;
   const clase = S.clase;
   const selector = document.getElementById('gotico-numero');
-  const alumno = alumnosDe(clase)[Number(selector.value) - 1];
-  const puntos = form.elements.puntos.valueAsNumber;
-  if (!alumno || !Number.isInteger(puntos) || puntos < 0 || puntos > 8) return;
+  const numero = Number(selector.value);
+  const alumno = alumnosDe(clase)[numero - 1];
   const estado = form.querySelector('[role="status"]');
+  if (!alumno) return;
+  const texto = form.elements.votos.value.trim();
+  const votos = texto ? texto.split(/\s+/).map(s => /^[0-8]$/.test(s) ? Number(s) : NaN) : [];
+  if (votos.some(voto => !Number.isInteger(voto))) {
+    estado.textContent = 'Introduce votos enteros entre 0 y 8, separados por espacios.';
+    return;
+  }
+  const final = form.elements.final.valueAsNumber;
+  if (form.elements.final.value && (!Number.isFinite(final) || final < 0 || final > 10)) return;
+  const nota = {};
+  if (votos.length) nota.votos = votos;
+  if (Number.isFinite(final)) nota.final = final;
   const boton = form.querySelector('button');
   boton.disabled = true;
   selector.disabled = true;
   try {
-    await store.set(`notas/${clase}/${alumno.key}/gotico`, { puntos });
-    estado.textContent = `Puntuación guardada: ${puntos}/8.`;
+    await store.set(`notas/${clase}/${alumno.key}/gotico`, Object.keys(nota).length ? nota : null);
+    const fila = document.getElementById('gotico-nota-' + numero);
+    if (fila) {
+      while (fila.cells.length > 1) fila.deleteCell(1);
+      fila.insertAdjacentHTML('beforeend', celdasNotaGotico(nota));
+    }
+    estado.textContent = 'Resultados guardados.';
   } catch (error) {
-    estado.textContent = 'No se ha podido guardar la puntuación.';
+    estado.textContent = 'No se han podido guardar los resultados.';
   } finally {
     boton.disabled = false;
     selector.disabled = false;
