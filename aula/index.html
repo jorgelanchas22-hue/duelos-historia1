@@ -923,7 +923,6 @@ const PADLETS_GOTICO = {
   "2ºB": "https://padlet.com/jorgelanchas1/arte-gotico-2-b-s0269gzv7my4u2hqlwfr",
   "2ºC": "https://padlet.com/jorgelanchas1/arte-gotico-2-c-s0269gyypgf5o0c889mf"
 };
-const TOTAL_GOTICO = {'2ºA': 28, '2ºB': 30, '2ºC': 29};
 
 function claveGotico() {
   return 'duelos.gotico.' + S.clase + '.' + S.user.key;
@@ -931,7 +930,7 @@ function claveGotico() {
 
 function obrasGoticoHTML(numero) {
   const n = Number(numero);
-  if (!Number.isInteger(n) || n < 1 || n > (TOTAL_GOTICO[S.clase] || 0)) return '';
+  if (!Number.isInteger(n) || n < 1 || n > OBRAS_GOTICO.length) return '';
   const [arquitectura, escultura, pintura] = OBRAS_GOTICO[n - 1];
   return `<li><strong>Arquitectura.</strong> ${esc(arquitectura)}</li>
     <li><strong>Escultura.</strong> ${esc(escultura)}</li>
@@ -970,6 +969,8 @@ function reproducirEjemploGotico(boton) {
 }
 
 function vistaGotico() {
+  const lista = alumnosDe(S.clase).slice(0, OBRAS_GOTICO.length);
+  const numeroPropio = lista.findIndex(a => a.key === S.user.key) + 1;
   let borrador = {};
   if (!S.user.profe) {
     try { borrador = JSON.parse(localStorage.getItem(claveGotico()) || '{}') || {}; } catch (error) {}
@@ -982,13 +983,12 @@ function vistaGotico() {
   ];
   return `<section class="card doc">
     <h2>Trabajo de arte gótico · ${esc(S.clase)}</h2>
-    <p>Selecciona el número que figura junto a tu nombre en el PDF de tu clase.</p>
-    <label for="gotico-numero">Número del PDF</label>
+    ${S.user.profe ? `<label for="gotico-numero">Alumno de la clase</label>
     <select id="gotico-numero" onchange="mostrarObrasGotico()">
-      <option value="">Elige tu número</option>
-      ${Array.from({length: TOTAL_GOTICO[S.clase] || 0}, (_, i) => `<option value="${i + 1}" ${Number(borrador.numero) === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}
-    </select>
-    <ul id="gotico-obras">${obrasGoticoHTML(borrador.numero)}</ul>
+      <option value="">Elige un alumno</option>
+      ${lista.map((a, i) => `<option value="${i + 1}">${i + 1} · ${esc(a.nombre)}</option>`).join('')}
+    </select>` : numeroPropio ? `<p><strong>${numeroPropio} · ${esc(lista[numeroPropio - 1].nombre)}</strong></p>` : '<p>La asignación todavía no está disponible para tu cuenta.</p>'}
+    <ul id="gotico-obras">${S.user.profe ? '' : obrasGoticoHTML(numeroPropio)}</ul>
     <p>El trabajo final es individual. Prepara una cartulina digital en vertical, con una imagen por apartado y un audio de 1–2 minutos.</p>
     <p>Patrimonio de 1.º A y B revisará los trabajos asignados con un acierto, una corrección y una pregunta.</p>
     <details class="card doc">
@@ -1039,7 +1039,6 @@ function mostrarObrasGotico() {
 
 function guardarBorradorGotico(form) {
   const borrador = Object.fromEntries(new FormData(form));
-  borrador.numero = document.getElementById('gotico-numero').value;
   const estado = document.getElementById('gotico-estado');
   try {
     localStorage.setItem(claveGotico(), JSON.stringify(borrador));
