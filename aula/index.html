@@ -713,18 +713,18 @@ function render() {
   if (!S.user) { who.innerHTML = ''; document.getElementById('tabs').innerHTML = ''; document.getElementById('main').innerHTML = vistaLogin(); return; }
   who.innerHTML = `<span class="small">${esc(S.user.profe ? 'Profesor' : corto(S.user.nombre))}${S.user.clase ? ' · ' + esc(S.user.clase) : ''}</span><button class="btn sec sm" onclick="salir()">Salir</button>`;
   let tabs;
-  if (S.user.profe) tabs = [['revision', '✅ Apuntes'], ['resultados', '📊 Resultados'], ['asistencia', '🗓️ Asistencia'], ['incid', '⚠️ Incidencias' + (vals(S.incidencias).filter(i => i.estado === 'abierta').length ? ' (' + vals(S.incidencias).filter(i => i.estado === 'abierta').length + ')' : '')], ['parejas', '⚔️ Parejas'], ['pantalla', '📺 Pantalla'], ['liga', '🏆 Liga'], ['noticias', '📰 Noticias'], ['materiales', '📚 Materiales'], ['preguntas', '❓ Preguntas'], ...(PROPUESTAS ? [['propuestas', '✍️ Propuestas' + (propPendientes().length ? ' (' + propPendientes().length + ')' : '')]] : []), ['ajustes', '⚙️ Alumnos y jornadas']];
+  if (S.user.profe) tabs = [['revision', '✅ Apuntes'], ['resultados', '📊 Resultados'], ['asistencia', '🗓️ Asistencia'], ['incid', '⚠️ Incidencias' + (vals(S.incidencias).filter(i => i.estado === 'abierta').length ? ' (' + vals(S.incidencias).filter(i => i.estado === 'abierta').length + ')' : '')], ['parejas', '⚔️ Parejas'], ['pantalla', '📺 Pantalla'], ['liga', '🏆 Liga'], ['noticias', '📰 Noticias'], ['materiales', '📚 Materiales'], ['gotico', 'Arte gótico'], ['preguntas', '❓ Preguntas'], ...(PROPUESTAS ? [['propuestas', '✍️ Propuestas' + (propPendientes().length ? ' (' + propPendientes().length + ')' : '')]] : []), ['ajustes', '⚙️ Alumnos y jornadas']];
   else {
     const dj = S.user.clase && dueloActivoDe(S.user.key);
     if (dj && ACTIVOS_JUEGO.includes(dj.estado)) { tabs = [['duelo', '⚔️ Duelo'], ['reglamento', '📜 Reglamento']]; if (S.vista !== 'reglamento') S.vista = 'duelo'; }
-    else tabs = [['inicio', '🏠 Inicio'], ['noticias', '📰 Noticias'], ['materiales', '📚 Materiales'], ['apuntes', '📝 Mis apuntes'], ['preguntas', '❓ Preguntas'], ['entrenar', '🎯 Entrenar'], ...(PROPUESTAS ? [['proponer', '✍️ Crea preguntas']] : []), ['duelo', '⚔️ Duelo'], ['liga', '🏆 Liga'], ['reglamento', '📜 Reglamento']];
+    else tabs = [['inicio', '🏠 Inicio'], ['noticias', '📰 Noticias'], ['materiales', '📚 Materiales'], ['gotico', 'Arte gótico'], ['apuntes', '📝 Mis apuntes'], ['preguntas', '❓ Preguntas'], ['entrenar', '🎯 Entrenar'], ...(PROPUESTAS ? [['proponer', '✍️ Crea preguntas']] : []), ['duelo', '⚔️ Duelo'], ['liga', '🏆 Liga'], ['reglamento', '📜 Reglamento']];
   }
   if (!tabs.find(t => t[0] === S.vista)) S.vista = tabs[0][0];
   const clases = S.user.profe ? `<div class="row" style="margin-bottom:8px">${CLASES.map(c => `<button class="btn ${S.clase === c ? '' : 'sec'} sm" onclick="cambiarClase('${c}')">${c}</button>`).join('')}<span class="small">Jornada activa: ${jornadaActiva()} de ${S.config.numJornadas}</span></div>` : '';
   document.getElementById('tabs').innerHTML = clases + `<div class="tabs">${tabs.map(t => `<button class="${S.vista === t[0] ? 'on' : ''}" onclick="ir('${t[0]}')">${t[1]}</button>`).join('')}</div>`;
   if (S.user.profe && !rosterLoaded && !DEMO) { document.getElementById('main').innerHTML = '<div class="card">Cargando alumnos…</div>'; return; }
   if (!S.user.profe && !S.user.clase) { document.getElementById('main').innerHTML = `<div class="card"><div class="aviso">${rosterLoaded ? 'Tu cuenta no aparece en las listas de esta aplicación. Avisa al profesor.' : 'Consultando las listas de clase…'}</div></div>`; return; }
-  const V = { inicio: vistaInicio, noticias: vistaNoticias, materiales: vistaMateriales, apuntes: vistaApuntes, preguntas: vistaPreguntas, duelo: vistaDuelo, liga: vistaLiga, reglamento: () => `<div class="card doc"><h2>📜 Reglamento de los duelos</h2>${reglamentoHTML()}</div>`, revision: vistaRevision, resultados: vistaResultados, asistencia: vistaAsistencia, incid: vistaIncidencias, ajustes: vistaAjustes, parejas: vistaParejas, pantalla: vistaPantalla, proponer: vistaProponer, propuestas: vistaPropuestas, entrenar: vistaEntrenar };
+  const V = { inicio: vistaInicio, noticias: vistaNoticias, gotico: vistaGotico, materiales: vistaMateriales, apuntes: vistaApuntes, preguntas: vistaPreguntas, duelo: vistaDuelo, liga: vistaLiga, reglamento: () => `<div class="card doc"><h2>📜 Reglamento de los duelos</h2>${reglamentoHTML()}</div>`, revision: vistaRevision, resultados: vistaResultados, asistencia: vistaAsistencia, incid: vistaIncidencias, ajustes: vistaAjustes, parejas: vistaParejas, pantalla: vistaPantalla, proponer: vistaProponer, propuestas: vistaPropuestas, entrenar: vistaEntrenar };
   document.getElementById('main').innerHTML = (S.error ? `<div class="err">${esc(S.error)}</div>` : '') + V[S.vista]();
 }
 function ir(v) { S.vista = v; render(); }
@@ -751,6 +751,219 @@ function vistaLogin() {
   <div class="card" style="text-align:center;padding:30px"><h2>Entra con tu cuenta del colegio</h2><p class="small" style="margin-bottom:14px">Usa tu correo @triana.salesianos.edu</p>
     ${S.error ? `<div class="err">${esc(S.error)}</div>` : ''}<button class="btn big" style="max-width:360px" onclick="entrarGoogle()" ${googlePending ? 'disabled' : ''}>${googlePending ? 'Abriendo Google…' : '🔐 Entrar con Google'}</button></div>
 `;
+}
+
+const OBRAS_GOTICO = [
+  [
+    "Catedral de Notre-Dame de París",
+    "Portada del Juicio Final de Notre-Dame",
+    "Vidrieras de Notre-Dame de París"
+  ],
+  [
+    "Catedral de Chartres",
+    "Pórtico Real de Chartres",
+    "Vidrieras de la Catedral de Chartres"
+  ],
+  [
+    "Catedral de Reims",
+    "Ángel Sonriente de Reims",
+    "Vidrieras de la Catedral de Reims"
+  ],
+  [
+    "Catedral de Amiens",
+    "Beau Dieu d’Amiens",
+    "Vidrieras de la Catedral de Amiens"
+  ],
+  [
+    "Sainte-Chapelle",
+    "Esculturas interiores de la Sainte-Chapelle",
+    "Vidrieras de la Sainte-Chapelle"
+  ],
+  [
+    "Catedral de Bourges",
+    "Juicio Final de Bourges",
+    "Vidrieras de la Catedral de Bourges"
+  ],
+  [
+    "Catedral de Laon",
+    "Bueyes de la Catedral de Laon",
+    "Vidrieras de la Catedral de Laon"
+  ],
+  [
+    "Catedral de Sens",
+    "Esculturas de las portadas de Sens",
+    "Vidrieras de la Catedral de Sens"
+  ],
+  [
+    "Catedral de Beauvais",
+    "Escultura del coro de la Catedral de Beauvais",
+    "Vidrieras de la Catedral de Beauvais"
+  ],
+  [
+    "Basílica de Saint-Denis",
+    "Tumbas reales de Saint-Denis",
+    "Vidrieras de la Basílica de Saint-Denis"
+  ],
+  [
+    "Basílica de Santa Croce",
+    "Crucifijo de Cimabue",
+    "Frescos de Giotto en Santa Croce"
+  ],
+  [
+    "Catedral de Siena",
+    "Púlpito de la Catedral de Siena",
+    "Vidrieras de la Catedral de Siena"
+  ],
+  [
+    "Capilla Scrovegni",
+    "Monumentos funerarios góticos de Padua",
+    "Frescos de Giotto en la Capilla Scrovegni"
+  ],
+  [
+    "Catedral de Colonia",
+    "Arca de los Reyes Magos",
+    "Vidrieras de la Catedral de Colonia"
+  ],
+  [
+    "Catedral de Estrasburgo",
+    "Pilar de los Ángeles",
+    "Vidrieras de la Catedral de Estrasburgo"
+  ],
+  [
+    "Catedral de San Vito",
+    "Bustos del triforio de San Vito",
+    "Vidrieras de la Catedral de San Vito"
+  ],
+  [
+    "Catedral de San Esteban",
+    "Púlpito gótico de San Esteban",
+    "Vidrieras de la Catedral de San Esteban"
+  ],
+  [
+    "Catedral de Milán",
+    "Esculturas del Duomo de Milán",
+    "Vidrieras del Duomo de Milán"
+  ],
+  [
+    "Abadía de Westminster",
+    "Tumbas reales de Westminster",
+    "Westminster Retable"
+  ],
+  [
+    "Cartuja de Champmol",
+    "Pozo de Moisés",
+    "Retablo de Champmol"
+  ],
+  [
+    "Catedral de Burgos",
+    "Puerta del Sarmental",
+    "Vidrieras de la Catedral de Burgos"
+  ],
+  [
+    "Catedral de León",
+    "Esculturas de las portadas de León",
+    "Vidrieras de la Catedral de León"
+  ],
+  [
+    "Catedral de Toledo",
+    "Puerta del Reloj de la Catedral de Toledo",
+    "Vidrieras de la Catedral de Toledo"
+  ],
+  [
+    "Catedral de Barcelona",
+    "Sillería del coro de la Catedral de Barcelona",
+    "Vidrieras de la Catedral de Barcelona"
+  ],
+  [
+    "Catedral de Sevilla",
+    "Portadas góticas de la Catedral de Sevilla",
+    "Vidrieras de la Catedral de Sevilla"
+  ],
+  [
+    "Catedral de Mallorca",
+    "Escultura gótica exterior de la Catedral de Palma",
+    "Vidrieras de la Catedral de Palma"
+  ],
+  [
+    "Catedral del Salvador de Zaragoza",
+    "Sillería del coro de La Seo",
+    "Vidrieras de La Seo de Zaragoza"
+  ],
+  [
+    "Lonja de la Seda de Valencia",
+    "Gárgolas de la Lonja de Valencia",
+    "Retablo del Centenar de la Ploma"
+  ],
+  [
+    "Catedral Vieja de Salamanca",
+    "Portada del Juicio Final de la Catedral Vieja",
+    "Retablo mayor de la Catedral Vieja de Salamanca"
+  ],
+  [
+    "Catedral de Girona",
+    "Claustro de la Catedral de Girona",
+    "Vidrieras de la Catedral de Girona"
+  ]
+];
+const TOTAL_GOTICO = {'2ºA': 28, '2ºB': 30, '2ºC': 29};
+
+function claveGotico() {
+  return 'duelos.gotico.' + S.clase + '.' + S.user.key;
+}
+
+function obrasGoticoHTML(numero) {
+  const n = Number(numero);
+  if (!Number.isInteger(n) || n < 1 || n > (TOTAL_GOTICO[S.clase] || 0)) return '';
+  const [arquitectura, escultura, pintura] = OBRAS_GOTICO[n - 1];
+  return `<li><strong>Arquitectura.</strong> ${esc(arquitectura)}</li>
+    <li><strong>Escultura.</strong> ${esc(escultura)}</li>
+    <li><strong>Pintura, miniatura o vidriera.</strong> ${esc(pintura)}</li>`;
+}
+
+function vistaGotico() {
+  let borrador = {};
+  if (!S.user.profe) {
+    try { borrador = JSON.parse(localStorage.getItem(claveGotico()) || '{}') || {}; } catch (error) {}
+  }
+  const campos = [
+    ['arquitectura', 'Arquitectura', '6–8 líneas. Identifica el edificio, su lugar y siglo. Describe materiales, elementos góticos y la sensación que transmite.'],
+    ['escultura', 'Escultura', '5–7 líneas. Identifica la obra, su lugar y siglo. Explica material, tema, rasgos góticos y función.'],
+    ['pintura', 'Pintura, miniatura o vidriera', '5–7 líneas. Indica nombre, tipo y siglo. Explica tema, color, detalles y rasgos góticos.'],
+    ['audio', 'Guion del audio', 'Explica las tres obras con tus palabras y con vocabulario de Historia. El audio final dura 1–2 minutos.']
+  ];
+  return `<section class="card doc">
+    <h2>Trabajo de arte gótico · ${esc(S.clase)}</h2>
+    <p>Selecciona el número que figura junto a tu nombre en el PDF de tu clase.</p>
+    <label for="gotico-numero">Número del PDF</label>
+    <select id="gotico-numero" onchange="mostrarObrasGotico()">
+      <option value="">Elige tu número</option>
+      ${Array.from({length: TOTAL_GOTICO[S.clase] || 0}, (_, i) => `<option value="${i + 1}" ${Number(borrador.numero) === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}
+    </select>
+    <ul id="gotico-obras">${obrasGoticoHTML(borrador.numero)}</ul>
+    <p>El trabajo final es individual. Prepara una cartulina digital en vertical, con una imagen por apartado y un audio de 1–2 minutos.</p>
+    <p>Patrimonio de 1.º A y B revisará los trabajos asignados con un acierto, una corrección y una pregunta.</p>
+    ${S.user.profe ? '' : `<form data-keep onsubmit="event.preventDefault();guardarBorradorGotico(this)" style="display:grid;gap:12px">
+      ${campos.map(([nombre,titulo,pauta]) => `<label>${titulo}<small style="display:block">${pauta}</small><textarea name="${nombre}" rows="4" style="width:100%">${esc(borrador[nombre] || '')}</textarea></label>`).join('')}
+      <div><button class="btn sm" type="submit">Guardar borrador</button> <span id="gotico-estado" role="status"></span></div>
+      <small>El borrador queda en este navegador. La entrega del trabajo final se realiza aparte.</small>
+    </form>`}
+  </section>`;
+}
+
+function mostrarObrasGotico() {
+  document.getElementById('gotico-obras').innerHTML = obrasGoticoHTML(document.getElementById('gotico-numero').value);
+}
+
+function guardarBorradorGotico(form) {
+  const borrador = Object.fromEntries(new FormData(form));
+  borrador.numero = document.getElementById('gotico-numero').value;
+  const estado = document.getElementById('gotico-estado');
+  try {
+    localStorage.setItem(claveGotico(), JSON.stringify(borrador));
+    estado.textContent = 'Borrador guardado.';
+  } catch (error) {
+    estado.textContent = 'No se ha podido guardar el borrador en este navegador.';
+  }
 }
 
 function vistaNoticias() {
