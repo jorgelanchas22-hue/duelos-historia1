@@ -905,6 +905,11 @@ const OBRAS_GOTICO = [
     "Vidrieras de la Catedral de Girona"
   ]
 ];
+const PADLETS_GOTICO = {
+  "2ºA": "https://padlet.com/jorgelanchas1/arte-gotico-2-a-s0269gyda6kus5pn21uv",
+  "2ºB": "https://padlet.com/jorgelanchas1/arte-gotico-2-b-s0269gzv7my4u2hqlwfr",
+  "2ºC": "https://padlet.com/jorgelanchas1/arte-gotico-2-c-s0269gyypgf5o0c889mf"
+};
 const TOTAL_GOTICO = {'2ºA': 28, '2ºB': 30, '2ºC': 29};
 
 function claveGotico() {
@@ -942,10 +947,11 @@ function vistaGotico() {
     <ul id="gotico-obras">${obrasGoticoHTML(borrador.numero)}</ul>
     <p>El trabajo final es individual. Prepara una cartulina digital en vertical, con una imagen por apartado y un audio de 1–2 minutos.</p>
     <p>Patrimonio de 1.º A y B revisará los trabajos asignados con un acierto, una corrección y una pregunta.</p>
+    ${PADLETS_GOTICO[S.clase] ? `<p><a class="btn sec sm" href="${esc(PADLETS_GOTICO[S.clase])}" target="_blank" rel="noopener noreferrer">Abrir el Padlet de ${esc(S.clase)}</a></p>` : ''}
     ${S.user.profe ? '' : `<form data-keep onsubmit="event.preventDefault();guardarBorradorGotico(this)" style="display:grid;gap:12px">
       ${campos.map(([nombre,titulo,pauta]) => `<label>${titulo}<small style="display:block">${pauta}</small><textarea name="${nombre}" rows="4" style="width:100%">${esc(borrador[nombre] || '')}</textarea></label>`).join('')}
       <div><button class="btn sm" type="submit">Guardar borrador</button> <span id="gotico-estado" role="status"></span></div>
-      <small>El borrador queda en este navegador. La entrega del trabajo final se realiza aparte.</small>
+      <small>El borrador queda en este navegador. Publica el trabajo final en el Padlet de tu clase.</small>
     </form>`}
   </section>`;
 }
