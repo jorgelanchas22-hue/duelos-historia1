@@ -989,6 +989,17 @@ function vistaGotico() {
       ${lista.map((a, i) => `<option value="${i + 1}">${i + 1} · ${esc(a.nombre)}</option>`).join('')}
     </select>` : numeroPropio ? `<p><strong>${numeroPropio} · ${esc(lista[numeroPropio - 1].nombre)}</strong></p>` : '<p>La asignación todavía no está disponible para tu cuenta.</p>'}
     <ul id="gotico-obras">${S.user.profe ? '' : obrasGoticoHTML(numeroPropio)}</ul>
+    ${S.user.profe ? `<form class="card" id="gotico-puntuacion" data-keep hidden onsubmit="event.preventDefault();guardarPuntuacionGotico(this)">
+      <h3>Puntuación de Patrimonio</h3>
+      <p>Introduce el total que dejó Patrimonio en su comentario del Padlet.</p>
+      <label>Total sobre 8 <input name="puntos" type="number" min="0" max="8" step="1" required></label>
+      <button class="btn sm" type="submit">Guardar puntuación</button>
+      <span role="status"></span>
+    </form>` : `<section class="card">
+      <h3>Puntuación de Patrimonio</h3>
+      <p>${Number.isInteger(S.notas[S.user.key]?.gotico?.puntos) ? `<strong>${S.notas[S.user.key].gotico.puntos}/8</strong>` : 'Pendiente de revisión.'}</p>
+      <p>Consulta el comentario de revisión en el Padlet de tu clase. El profesorado pone la nota final.</p>
+    </section>`}
     <p>El trabajo final es individual. Prepara una cartulina digital en vertical, con una imagen por apartado y un audio de 1–2 minutos.</p>
     <p>Patrimonio de 1.º A y B revisará los trabajos asignados con un acierto, una corrección y una pregunta.</p>
     <details class="card doc">
@@ -1016,7 +1027,35 @@ function vistaGotico() {
 }
 
 function mostrarObrasGotico() {
-  document.getElementById('gotico-obras').innerHTML = obrasGoticoHTML(document.getElementById('gotico-numero').value);
+  const numero = Number(document.getElementById('gotico-numero').value);
+  document.getElementById('gotico-obras').innerHTML = obrasGoticoHTML(numero);
+  const alumno = alumnosDe(S.clase)[numero - 1];
+  const form = document.getElementById('gotico-puntuacion');
+  form.hidden = !alumno;
+  form.elements.puntos.value = alumno ? S.notas[alumno.key]?.gotico?.puntos ?? '' : '';
+  form.querySelector('[role="status"]').textContent = '';
+}
+
+async function guardarPuntuacionGotico(form) {
+  if (!S.user?.profe) return;
+  const clase = S.clase;
+  const selector = document.getElementById('gotico-numero');
+  const alumno = alumnosDe(clase)[Number(selector.value) - 1];
+  const puntos = form.elements.puntos.valueAsNumber;
+  if (!alumno || !Number.isInteger(puntos) || puntos < 0 || puntos > 8) return;
+  const estado = form.querySelector('[role="status"]');
+  const boton = form.querySelector('button');
+  boton.disabled = true;
+  selector.disabled = true;
+  try {
+    await store.set(`notas/${clase}/${alumno.key}/gotico`, { puntos });
+    estado.textContent = `Puntuación guardada: ${puntos}/8.`;
+  } catch (error) {
+    estado.textContent = 'No se ha podido guardar la puntuación.';
+  } finally {
+    boton.disabled = false;
+    selector.disabled = false;
+  }
 }
 
 function guardarBorradorGotico(form) {
