@@ -721,7 +721,7 @@ async function guardarAlumnos() { const o = {}; Object.keys(S.preview).forEach(c
 
 // ===================== RENDER =====================
 function render() {
-  if (document.querySelector('#modal .card') || document.querySelector('form[data-upload] input:focus, form[data-upload] button:disabled, form[data-keep] :focus')) return; // no repintar con una ventana abierta
+  if (document.querySelector('#modal .card') || document.querySelector('form[data-upload] input:focus, form[data-upload] button:disabled, form[data-keep] :focus, #gotico-puntuacion button:disabled')) return; // no repintar con una ventana abierta
   const who = document.getElementById('who');
   if (!S.user) { who.innerHTML = ''; document.getElementById('tabs').innerHTML = ''; document.getElementById('main').innerHTML = vistaLogin(); return; }
   who.innerHTML = `<span class="small">${esc(S.user.profe ? 'Profesor' : corto(S.user.nombre))}${S.user.clase ? ' · ' + esc(S.user.clase) : ''}</span><button class="btn sec sm" onclick="salir()">Salir</button>`;
