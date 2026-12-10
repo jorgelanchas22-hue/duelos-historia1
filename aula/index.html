@@ -754,7 +754,7 @@ function vistaLogin() {
 }
 
 function vistaNoticias() {
-  const fechas = {"2ºA":[10,15,16,17,22,23],"2ºB":[10,15,16,17,22,23],"2ºC":[11,14,16,18,21,23]}[S.clase];
+  const fechas = {"2ºA":[10,15,16,17,22,23],"2ºB":[10,15,16,17,22,23],"2ºC":[11,14,16,18,21,23]};
   const seguimiento = {
     '2ºA': {
       validados: '26 de 28 en el bloque 1, 19 de 28 en el 2 y 8 de 28 en el 3.',
@@ -768,7 +768,7 @@ function vistaNoticias() {
       validados: '20 de 29 en el bloque 1, 9 de 29 en el 2 y 1 de 29 en el 3.',
       proximaClase: 'Atenderemos las cuatro solicitudes de revisión y dedicaremos tiempo a completar o revisar el bloque 2 antes de avanzar con el 3.'
     }
-  }[S.clase];
+  };
   const sesiones = [
     [
       "Introducción y punto 1",
@@ -795,16 +795,22 @@ function vistaNoticias() {
       "Terminamos la actividad y revisamos qué queda por completar en los puntos 1–6."
     ]
   ];
+  const cursos = S.user.profe ? CLASES : [S.clase];
   return `<article class="card doc">
-    <p class="small"><time datetime="2026-12-10">10 de diciembre de 2026</time> · ${esc(S.clase)}</p>
     <h2>Calendario del Tema 6 · Apuntes, gótico y duelos</h2>
-    <h3>Avance de los apuntes a 10 de diciembre</h3>
-    <p><strong>Validados en la app.</strong> ${seguimiento.validados}</p>
-    <p><strong>Próxima clase.</strong> ${seguimiento.proximaClase}</p>
-    <h3>Diciembre</h3>
-    <ul style="padding-left:20px">
-      ${sesiones.map(([titulo, descripcion], i) => `<li><strong>${fechas[i]} de diciembre · ${titulo}.</strong> ${descripcion}</li>`).join('')}
-    </ul>
+    <p class="small">Avance de apuntes a <time datetime="2026-12-10">10 de diciembre de 2026</time></p>
+    ${cursos.map(curso => `
+      <section class="card">
+        <h3>2.º ${esc(curso.slice(-1))}</h3>
+        <p><strong>Validados en la app.</strong> ${seguimiento[curso].validados}</p>
+        <p><strong>Próxima clase.</strong> ${seguimiento[curso].proximaClase}</p>
+        <details>
+          <summary>Calendario de diciembre de 2.º ${esc(curso.slice(-1))}</summary>
+          <ul style="padding-left:20px">
+            ${sesiones.map(([titulo, descripcion], i) => `<li><strong>${fechas[curso][i]} de diciembre · ${titulo}.</strong> ${descripcion}</li>`).join('')}
+          </ul>
+        </details>
+      </section>`).join('')}
     <h3>Enero · Fechas provisionales</h3>
     <ul style="padding-left:20px">
       <li><strong>11–15 de enero.</strong> Puntos 7–10, validación de apuntes y duelo de prueba.</li>
