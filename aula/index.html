@@ -713,18 +713,18 @@ function render() {
   if (!S.user) { who.innerHTML = ''; document.getElementById('tabs').innerHTML = ''; document.getElementById('main').innerHTML = vistaLogin(); return; }
   who.innerHTML = `<span class="small">${esc(S.user.profe ? 'Profesor' : corto(S.user.nombre))}${S.user.clase ? ' · ' + esc(S.user.clase) : ''}</span><button class="btn sec sm" onclick="salir()">Salir</button>`;
   let tabs;
-  if (S.user.profe) tabs = [['revision', '✅ Apuntes'], ['resultados', '📊 Resultados'], ['asistencia', '🗓️ Asistencia'], ['incid', '⚠️ Incidencias' + (vals(S.incidencias).filter(i => i.estado === 'abierta').length ? ' (' + vals(S.incidencias).filter(i => i.estado === 'abierta').length + ')' : '')], ['parejas', '⚔️ Parejas'], ['pantalla', '📺 Pantalla'], ['liga', '🏆 Liga'], ['materiales', '📚 Materiales'], ['preguntas', '❓ Preguntas'], ...(PROPUESTAS ? [['propuestas', '✍️ Propuestas' + (propPendientes().length ? ' (' + propPendientes().length + ')' : '')]] : []), ['ajustes', '⚙️ Alumnos y jornadas']];
+  if (S.user.profe) tabs = [['revision', '✅ Apuntes'], ['resultados', '📊 Resultados'], ['asistencia', '🗓️ Asistencia'], ['incid', '⚠️ Incidencias' + (vals(S.incidencias).filter(i => i.estado === 'abierta').length ? ' (' + vals(S.incidencias).filter(i => i.estado === 'abierta').length + ')' : '')], ['parejas', '⚔️ Parejas'], ['pantalla', '📺 Pantalla'], ['liga', '🏆 Liga'], ['noticias', '📰 Noticias'], ['materiales', '📚 Materiales'], ['preguntas', '❓ Preguntas'], ...(PROPUESTAS ? [['propuestas', '✍️ Propuestas' + (propPendientes().length ? ' (' + propPendientes().length + ')' : '')]] : []), ['ajustes', '⚙️ Alumnos y jornadas']];
   else {
     const dj = S.user.clase && dueloActivoDe(S.user.key);
     if (dj && ACTIVOS_JUEGO.includes(dj.estado)) { tabs = [['duelo', '⚔️ Duelo'], ['reglamento', '📜 Reglamento']]; if (S.vista !== 'reglamento') S.vista = 'duelo'; }
-    else tabs = [['inicio', '🏠 Inicio'], ['materiales', '📚 Materiales'], ['apuntes', '📝 Mis apuntes'], ['preguntas', '❓ Preguntas'], ['entrenar', '🎯 Entrenar'], ...(PROPUESTAS ? [['proponer', '✍️ Crea preguntas']] : []), ['duelo', '⚔️ Duelo'], ['liga', '🏆 Liga'], ['reglamento', '📜 Reglamento']];
+    else tabs = [['inicio', '🏠 Inicio'], ['noticias', '📰 Noticias'], ['materiales', '📚 Materiales'], ['apuntes', '📝 Mis apuntes'], ['preguntas', '❓ Preguntas'], ['entrenar', '🎯 Entrenar'], ...(PROPUESTAS ? [['proponer', '✍️ Crea preguntas']] : []), ['duelo', '⚔️ Duelo'], ['liga', '🏆 Liga'], ['reglamento', '📜 Reglamento']];
   }
   if (!tabs.find(t => t[0] === S.vista)) S.vista = tabs[0][0];
   const clases = S.user.profe ? `<div class="row" style="margin-bottom:8px">${CLASES.map(c => `<button class="btn ${S.clase === c ? '' : 'sec'} sm" onclick="cambiarClase('${c}')">${c}</button>`).join('')}<span class="small">Jornada activa: ${jornadaActiva()} de ${S.config.numJornadas}</span></div>` : '';
   document.getElementById('tabs').innerHTML = clases + `<div class="tabs">${tabs.map(t => `<button class="${S.vista === t[0] ? 'on' : ''}" onclick="ir('${t[0]}')">${t[1]}</button>`).join('')}</div>`;
   if (S.user.profe && !rosterLoaded && !DEMO) { document.getElementById('main').innerHTML = '<div class="card">Cargando alumnos…</div>'; return; }
   if (!S.user.profe && !S.user.clase) { document.getElementById('main').innerHTML = `<div class="card"><div class="aviso">${rosterLoaded ? 'Tu cuenta no aparece en las listas de esta aplicación. Avisa al profesor.' : 'Consultando las listas de clase…'}</div></div>`; return; }
-  const V = { inicio: vistaInicio, materiales: vistaMateriales, apuntes: vistaApuntes, preguntas: vistaPreguntas, duelo: vistaDuelo, liga: vistaLiga, reglamento: () => `<div class="card doc"><h2>📜 Reglamento de los duelos</h2>${reglamentoHTML()}</div>`, revision: vistaRevision, resultados: vistaResultados, asistencia: vistaAsistencia, incid: vistaIncidencias, ajustes: vistaAjustes, parejas: vistaParejas, pantalla: vistaPantalla, proponer: vistaProponer, propuestas: vistaPropuestas, entrenar: vistaEntrenar };
+  const V = { inicio: vistaInicio, noticias: vistaNoticias, materiales: vistaMateriales, apuntes: vistaApuntes, preguntas: vistaPreguntas, duelo: vistaDuelo, liga: vistaLiga, reglamento: () => `<div class="card doc"><h2>📜 Reglamento de los duelos</h2>${reglamentoHTML()}</div>`, revision: vistaRevision, resultados: vistaResultados, asistencia: vistaAsistencia, incid: vistaIncidencias, ajustes: vistaAjustes, parejas: vistaParejas, pantalla: vistaPantalla, proponer: vistaProponer, propuestas: vistaPropuestas, entrenar: vistaEntrenar };
   document.getElementById('main').innerHTML = (S.error ? `<div class="err">${esc(S.error)}</div>` : '') + V[S.vista]();
 }
 function ir(v) { S.vista = v; render(); }
@@ -751,6 +751,50 @@ function vistaLogin() {
   <div class="card" style="text-align:center;padding:30px"><h2>Entra con tu cuenta del colegio</h2><p class="small" style="margin-bottom:14px">Usa tu correo @triana.salesianos.edu</p>
     ${S.error ? `<div class="err">${esc(S.error)}</div>` : ''}<button class="btn big" style="max-width:360px" onclick="entrarGoogle()" ${googlePending ? 'disabled' : ''}>${googlePending ? 'Abriendo Google…' : '🔐 Entrar con Google'}</button></div>
 `;
+}
+
+function vistaNoticias() {
+  const fechas = {"2ºA":[10,15,16,17,22,23],"2ºB":[10,15,16,17,22,23],"2ºC":[11,14,16,18,21,23]}[S.clase];
+  const sesiones = [
+    [
+      "Introducción y punto 1",
+      "Los cambios del siglo XI. Si el bloque ya está trabajado, revisamos los apuntes."
+    ],
+    [
+      "Puntos 2 y 3",
+      "El resurgir de las ciudades y su papel como centros económicos."
+    ],
+    [
+      "Puntos 4 y 5",
+      "Los gremios y los cambios que debilitaron el feudalismo."
+    ],
+    [
+      "Punto 6",
+      "La ciudad como centro cultural y presentación de la actividad del gótico."
+    ],
+    [
+      "Actividad del gótico",
+      "Sesión de trabajo sobre el gótico."
+    ],
+    [
+      "Cierre del gótico y revisión de apuntes",
+      "Terminamos la actividad y revisamos qué queda por completar en los puntos 1–6."
+    ]
+  ];
+  return `<article class="card doc">
+    <p class="small"><time datetime="2026-12-10">10 de diciembre de 2026</time> · ${esc(S.clase)}</p>
+    <h2>Calendario del Tema 6 · Apuntes, gótico y duelos</h2>
+    <h3>Diciembre</h3>
+    <ul style="padding-left:20px">
+      ${sesiones.map(([titulo, descripcion], i) => `<li><strong>${fechas[i]} de diciembre · ${titulo}.</strong> ${descripcion}</li>`).join('')}
+    </ul>
+    <h3>Enero · Fechas provisionales</h3>
+    <ul style="padding-left:20px">
+      <li><strong>11–15 de enero.</strong> Puntos 7–10, validación de apuntes y duelo de prueba.</li>
+      <li><strong>18–22 de enero.</strong> Tres jornadas de duelos en clase.</li>
+      <li><strong>25–29 de enero.</strong> Recuperaciones y cierre de los duelos.</li>
+    </ul>
+  </article>`;
 }
 
 // ---------- Inicio (alumno) ----------
@@ -812,6 +856,7 @@ function vistaInicio() {
   return `${fila.prueba ? `<div class="aviso">📌 Has faltado a ${fila.faltas} jornadas: harás la <b>prueba alternativa</b>. Habla con el profesor.</div>` : ''}
   ${d ? `<div class="aviso">⚔️ Tienes un duelo en marcha con <b>${esc(corto(nombreDe(d.a === k ? d.b : d.a)))}</b>. <button class="btn sm" onclick="ir('duelo')">Ir al duelo</button></div>` : ''}
   ${d ? '' : tarjetaBloqueHoy()}
+  <div class="card"><h2>📰 Noticias</h2><p>Ya puedes consultar las fechas de los apuntes, la actividad del gótico y los duelos.</p><button class="btn sec sm" onclick="ir('noticias')">Ver calendario del Tema 6</button></div>
   <div class="grid2">
   <div class="card"><h2>📝 Mis apuntes</h2><p>Validados: <b>${validados(k).length} de 10</b></p>
     <p class="small">Para jugar necesitas al menos ${minBloques()} bloques validados. Te preguntarán de los que tengas validados.</p>
