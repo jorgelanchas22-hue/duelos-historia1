@@ -925,6 +925,37 @@ function obrasGoticoHTML(numero) {
     <li><strong>Pintura, miniatura o vidriera.</strong> ${esc(pintura)}</li>`;
 }
 
+function reproducirEjemploGotico(boton) {
+  const estado = boton.parentElement.querySelector('[data-gotico-audio]');
+  if (!('speechSynthesis' in window)) {
+    estado.textContent = 'El navegador no permite reproducir la narración. Puedes leer la transcripción.';
+    return;
+  }
+  const motor = window.speechSynthesis;
+  if (boton.getAttribute('aria-pressed') === 'true') {
+    motor.cancel();
+    boton.setAttribute('aria-pressed', 'false');
+    boton.textContent = 'Escuchar narración';
+    estado.textContent = 'Narración detenida.';
+    return;
+  }
+  const narracion = new SpeechSynthesisUtterance(document.getElementById('gotico-transcripcion').textContent);
+  narracion.lang = 'es-ES';
+  narracion.rate = 0.9;
+  function finalizar(mensaje) {
+    boton.setAttribute('aria-pressed', 'false');
+    boton.textContent = 'Escuchar narración';
+    estado.textContent = mensaje;
+  }
+  narracion.onend = () => finalizar('Narración terminada.');
+  narracion.onerror = evento => finalizar(['canceled', 'interrupted'].includes(evento.error)
+    ? 'Narración detenida.' : 'No se ha podido reproducir. Puedes leer la transcripción.');
+  boton.setAttribute('aria-pressed', 'true');
+  boton.textContent = 'Detener narración';
+  estado.textContent = 'Reproduciendo ejemplo con la voz del navegador.';
+  motor.speak(narracion);
+}
+
 function vistaGotico() {
   let borrador = {};
   if (!S.user.profe) {
@@ -947,6 +978,28 @@ function vistaGotico() {
     <ul id="gotico-obras">${obrasGoticoHTML(borrador.numero)}</ul>
     <p>El trabajo final es individual. Prepara una cartulina digital en vertical, con una imagen por apartado y un audio de 1–2 minutos.</p>
     <p>Patrimonio de 1.º A y B revisará los trabajos asignados con un acierto, una corrección y una pregunta.</p>
+    <details class="card doc">
+      <summary><strong>Ver ejemplo · Notre-Dame de París</strong></summary>
+      <figure style="margin:16px 0">
+        <h3>Arquitectura · Fachada occidental</h3>
+        <img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/West_facade_of_Notre-Dame_de_Paris%2C_13_August_2013.jpg/500px-West_facade_of_Notre-Dame_de_Paris%2C_13_August_2013.jpg" alt="Fachada de piedra de Notre-Dame de París" loading="lazy" style="display:block;max-width:100%;max-height:340px;width:auto;height:auto">
+        <figcaption><p>En la fachada occidental se distinguen tres portadas bajo arcos apuntados. Encima se abre un rosetón y a los lados se alzan dos torres. La altura de las torres y la forma de los arcos dirigen la mirada hacia arriba.</p><small><a href="https://commons.wikimedia.org/wiki/File:West_facade_of_Notre-Dame_de_Paris,_13_August_2013.jpg" target="_blank" rel="noopener noreferrer">Foto de Shadowgate</a> · <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener noreferrer">CC BY 2.0</a></small></figcaption>
+      </figure>
+      <figure style="margin:16px 0">
+        <h3>Escultura · Portada del Juicio Final</h3>
+        <img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/0_Tympan_du_portail_du_Jugement_Dernier_-_Cath%C3%A9drale_Notre-Dame_de_Paris.JPG/330px-0_Tympan_du_portail_du_Jugement_Dernier_-_Cath%C3%A9drale_Notre-Dame_de_Paris.JPG" alt="Relieve del Juicio Final en el tímpano de Notre-Dame" loading="lazy" style="display:block;max-width:100%;max-height:340px;width:auto;height:auto">
+        <figcaption><p>El relieve de piedra ocupa el tímpano de la portada central. Cristo preside la escena en la parte superior. Las figuras y los gestos ayudan a contar el Juicio Final a quien entra en la catedral.</p><small><a href="https://commons.wikimedia.org/wiki/File:0_Tympan_du_portail_du_Jugement_Dernier_-_Cath%C3%A9drale_Notre-Dame_de_Paris.JPG" target="_blank" rel="noopener noreferrer">Foto de Jean-Pol GRANDMONT</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></small></figcaption>
+      </figure>
+      <figure style="margin:16px 0">
+        <h3>Vidriera · Rosetón norte</h3>
+        <img src="https://upload.wikimedia.org/wikipedia/commons/3/3c/Notre-Dame_de_Paris%2C_northern_rose_window.jpg" alt="Vidriera circular del rosetón norte de Notre-Dame" loading="lazy" style="display:block;max-width:100%;max-height:340px;width:auto;height:auto">
+        <figcaption><p>La vidriera se organiza en círculos y radios. El vidrio de colores transforma la luz que entra y las figuras forman un conjunto de imágenes religiosas. El dibujo circular ayuda a reconocer el rosetón.</p><small><a href="https://commons.wikimedia.org/wiki/File:Notre-Dame_de_Paris,_northern_rose_window.jpg" target="_blank" rel="noopener noreferrer">Foto de Gerda Arendt</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener noreferrer">CC0</a></small></figcaption>
+      </figure>
+      <h3>Audio de ejemplo</h3>
+      <button class="btn sm" type="button" onclick="reproducirEjemploGotico(this)">Escuchar narración</button>
+      <p role="status" data-gotico-audio></p>
+      <details><summary>Leer la transcripción</summary><p id="gotico-transcripcion">Hola. En este ejemplo voy a explicar tres obras de Notre Dame de París: la fachada occidental, el relieve del Juicio Final y el rosetón norte. Primero, mira la fachada. Abajo hay tres portadas. Si te fijas en los arcos, los dos lados se juntan formando una punta. Por eso los llamamos arcos apuntados. Encima está el rosetón de la fachada y, a los lados, las dos torres hacen que la mirada suba. Ahora vamos a acercarnos a la portada central. En el espacio sobre la puerta, que se llama tímpano, hay un relieve de piedra. Cristo aparece en la parte superior y las figuras de abajo cuentan la escena del Juicio Final. Fíjate en su posición y en sus gestos. Por último, pasamos al interior para ver el rosetón norte. Es una vidriera circular. Sus piezas de colores dejan pasar la luz y forman imágenes religiosas. Así, en el mismo edificio podemos ver cómo la arquitectura organiza el espacio, la escultura cuenta una historia y la vidriera transforma la luz.</p></details>
+    </details>
     ${PADLETS_GOTICO[S.clase] ? `<p><a class="btn sec sm" href="${esc(PADLETS_GOTICO[S.clase])}" target="_blank" rel="noopener noreferrer">Abrir el Padlet de ${esc(S.clase)}</a></p>` : ''}
     ${S.user.profe ? '' : `<form data-keep onsubmit="event.preventDefault();guardarBorradorGotico(this)" style="display:grid;gap:12px">
       ${campos.map(([nombre,titulo,pauta]) => `<label>${titulo}<small style="display:block">${pauta}</small><textarea name="${nombre}" rows="4" style="width:100%">${esc(borrador[nombre] || '')}</textarea></label>`).join('')}
