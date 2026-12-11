@@ -1025,7 +1025,7 @@ function vistaGotico() {
       </section>
       </article>
     </details>
-    ${PADLETS_GOTICO[S.clase] ? `<p><a class="btn sec sm" href="${esc(PADLETS_GOTICO[S.clase])}" target="_blank" rel="noopener noreferrer">Abrir el Padlet de ${esc(S.clase)}</a></p>` : ''}
+    ${PADLETS_GOTICO[S.clase] ? `<p><a class="btn sec sm" href="${esc(PADLETS_GOTICO[S.clase])}" target="_blank" rel="noopener noreferrer">Abrir el Padlet de ${esc(S.clase)}</a> <small style="display:block;margin-top:6px">Contraseña del Padlet: <b>gotico2${esc(S.clase.slice(-1).toLowerCase())}</b></small></p>` : ''}
     ${S.user.profe ? '' : `<form data-keep onsubmit="event.preventDefault();guardarBorradorGotico(this)" style="display:grid;gap:12px">
       ${campos.map(([nombre,titulo,pauta]) => `<label>${titulo}<small style="display:block">${pauta}</small><textarea name="${nombre}" rows="4" style="width:100%">${esc(borrador[nombre] || '')}</textarea></label>`).join('')}
       <div><button class="btn sm" type="submit">Guardar borrador</button> <span id="gotico-estado" role="status"></span></div>
