@@ -160,7 +160,7 @@ function reglamentoHTML() {
 <ol>
 <li>Quien pregunta elige una de las preguntas que le ofrece la app y <b>lee solo el enunciado</b> en voz alta.</li>
 <li>El compañero responde de memoria, sin materiales, y pulsa «Ya he respondido» o «No lo sé». Mientras dura el duelo, Materiales y Preguntas se cierran.</li>
-<li>Quien pregunta <b>dice también su respuesta en voz alta</b> (solo cuenta si el compañero falla) y pulsa «Mostrar solución».</li>
+<li>Quien pregunta <b>responde también en voz alta y de memoria, sin mirar papeles ni el Chromebook</b> (solo cuenta si el compañero falla) y pulsa «Mostrar solución».</li>
 <li>Leéis juntos la solución y las <b>ideas mínimas</b>. No hace falta decirlo igual: vale si están las ideas.</li>
 <li>Cada uno marca qué ha pasado. Si coincidís, el punto se suma en las dos pantallas.</li>
 </ol>
@@ -1762,7 +1762,7 @@ function render() {
   }
   if (!tabs.find(t => t[0] === S.vista)) S.vista = tabs[0][0];
   const clases = S.user.profe ? `<div class="row" style="margin-bottom:8px">${CLASES.map(c => `<button class="btn ${S.clase === c ? '' : 'sec'} sm" onclick="cambiarClase('${c}')">${c}</button>`).join('')}<span class="small">Jornada activa: ${jornadaActiva()} de ${S.config.numJornadas}</span></div>` : '';
-  document.getElementById('tabs').innerHTML = clases + `<div class="tabs">${tabs.map(t => `<button class="${S.vista === t[0] ? 'on' : ''}" onclick="ir('${t[0]}')">${t[1]}</button>`).join('')}</div>`;
+  document.getElementById('tabs').innerHTML = clases + (S.user.profe || !tabs.some(t=>t[0]==='duelo') ? '<a class="btn blue" href="./ensayo.html" target="_blank" rel="noopener">▶ Vídeo y simulación sin nota</a>' : '') + `<div class="tabs">${tabs.map(t => `<button class="${S.vista === t[0] ? 'on' : ''}" onclick="ir('${t[0]}')">${t[1]}</button>`).join('')}</div>`;
   if (S.user.profe && !rosterLoaded && !DEMO) { document.getElementById('main').innerHTML = '<div class="card">Cargando alumnos…</div>'; return; }
   if (!S.user.profe && !S.user.clase) { document.getElementById('main').innerHTML = `<div class="card"><div class="aviso">${rosterLoaded ? 'Tu cuenta no aparece en las listas de esta aplicación. Avisa al profesor.' : 'Consultando las listas de clase…'}</div></div>`; return; }
   const V = { inicio: vistaInicio, noticias: vistaNoticias, gotico: vistaGotico, materiales: vistaMateriales, apuntes: vistaApuntes, preguntas: vistaPreguntas, duelo: vistaDuelo, liga: vistaLiga, reglamento: () => `<div class="card doc"><h2>📜 Reglamento de los duelos</h2>${reglamentoHTML()}</div>`, revision: vistaRevision, resultados: vistaResultados, asistencia: vistaAsistencia, incid: vistaIncidencias, ajustes: vistaAjustes, parejas: vistaParejas, pantalla: vistaPantalla, proponer: vistaProponer, propuestas: vistaPropuestas, entrenar: vistaEntrenar };
@@ -1780,7 +1780,7 @@ function vistaLogin() {
       <button class="btn blue" id="demo-profe" onclick="entrarDemo(null,'profe')">Profesor</button></div>
       <p style="margin-top:12px"><button class="btn red sm" onclick="if(confirm('¿Borrar todos los datos de prueba?')){store.reset();}">Borrar datos de prueba</button></p></div>`;
   }
-  return `<div class="card intro"><h2>👋 ¿De qué va esto?</h2>
+  return `<div class="card intro"><h2>👋 ¿De qué va esto?</h2><a class="btn blue" href="./ensayo.html" target="_blank" rel="noopener">▶ Vídeo y simulación sin nota</a>
     <p>En esta app vas a preparar el <b>Tema 6</b>, dividido en <b>10 bloques</b>, y a ponerlo a prueba en <b>duelos de preguntas</b> contra tus compañeros.</p>
     <ol class="doc" style="padding-left:20px;margin:8px 0">
       <li>📚 <b>Estudia</b> cada bloque con los materiales.</li>
@@ -2675,7 +2675,7 @@ function vistaDuelo() {
       else if (!soyPreg) cuerpo += ron.respondio ? `<p class="ok">Has dicho: ${ron.respondio === 'si' ? 'ya he respondido' : 'no lo sé'}. Ahora ${esc(preg)} dice su respuesta.</p>` : `<p>Responde <b>en voz alta</b>, de memoria. Después pulsa:</p><div class="grid2"><button class="btn big" onclick='respondio(${JSON.stringify({ id: d.id })},"si")'>Ya he respondido</button><button class="btn big sec" onclick='respondio(${JSON.stringify({ id: d.id })},"no")'>No lo sé</button></div>`;
       else if (preguntaPendiente && !ron.leida) cuerpo += `<p>Lee la pregunta en voz alta. Después oculta el enunciado.</p>
         <button class="btn big" onclick='marcarPreguntaLeida(${JSON.stringify({ id: d.id })},${ron.n},${JSON.stringify(ron.qid)})'>Ya he leído la pregunta</button>`;
-      else cuerpo += !ron.respondio ? `<p>⏳ Esperando a que ${esc(R)} responda…</p>` : `<div class="aviso">${esc(R)} ${ron.respondio === 'si' ? 'ya ha respondido' : 'no lo sabe'}. <b>Ahora di tú tu respuesta en voz alta</b> (solo cuenta si tu compañero ha fallado).</div><button class="btn big blue" onclick='revelar(${JSON.stringify({ id: d.id })})'>👁️ Mostrar solución</button>`;
+      else cuerpo += !ron.respondio ? `<p>⏳ Esperando a que ${esc(R)} responda…</p>` : `<div class="aviso">${esc(R)} ${ron.respondio === 'si' ? 'ya ha respondido' : 'no lo sabe'}. <b>Aparta la mirada de la pantalla. Responde tú en voz alta, de memoria, sin mirar papeles ni el Chromebook. Si tu compañero no responde o falla, tu respuesta decide el punto. Solo después pulsa «Mostrar solución».</b></div><button class="btn big blue" onclick='revelar(${JSON.stringify({ id: d.id })})'>👁️ Mostrar solución</button>`;
     } else {
       const voto = ((ron.votos || {})[me]);
       cuerpo += `<div class="sol"><b>Respuesta:</b> ${esc(q.respuesta)}${q.explicacion ? `<div class="small">Explicación para repasar: ${esc(q.explicacion)}</div>` : ""}${ampliarSolucion(q)}<div style="margin-top:6px"><b>Ideas mínimas:</b> ${q.ideas.map(esc).join(' · ')}</div><div class="small">${q.pagina ? 'Libro, pág. ' + esc(q.pagina) + '. ' : ''}Vale cualquier respuesta con estas ideas.</div></div>
