@@ -2405,20 +2405,21 @@ function vistaPreguntas() {
   const prof = S.user.profe, ok = prof ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] : validados(S.user.key);
   if (!ok.length) return `<div class="card"><h2>❓ Preguntas</h2><p>Todavía no tienes ningún bloque validado. Las preguntas de cada bloque se abren cuando el profesor valida tus apuntes.</p></div>`;
   if (!ok.includes(S.bloquePreg)) { S.bloquePreg = ok[0]; S.tanda = null; }
-  const b = S.bloquePreg, niv = prof ? 0 : nivelDe(S.user.key);
+  const b = S.bloquePreg, niv = prof ? (S.vistaBanco || 0) : nivelDe(S.user.key);
   let qs = bancoNivel(niv).filter(q => q.bloque === b);
 
   if (niv === 0) qs = qs.concat(extraDe([b]));
   const lista = S.tanda ? S.tanda.map(id => QMAP[id]).filter(q => qs.includes(q)) : qs;
-  const tandaBtn = niv === 2 ? 'Mezclar las 3 preguntas' : niv === 1 ? '⭐ Tanda de las importantes' : '🎲 Tanda de 5 al azar';
-  return `<div class="card"><h2>❓ Preguntas para estudiar</h2>${recordatorioEvaluacion('aprendizaje')}
+  const tandaBtn = niv === 2 ? 'Mezclar las 3 preguntas' : niv === 1 ? 'Mezclar las 5 preguntas' : '🎲 Tanda de 5 al azar';
+  return `<div class="card"><h2>❓ Preguntas para estudiar</h2>
+  ${prof ? `<div class="row" style="margin:12px 0" role="group" aria-label="Banco de preguntas">${['Ordinarias','PRA','ACS'].map((label,i)=>`<button class="btn ${niv===i?'blue':'sec'}" aria-pressed="${niv===i}" onclick="S.vistaBanco=${i};S.tanda=null;S.verResp={};render()">${label}</button>`).join('')}</div><p><b>${['Ordinarias','PRA','ACS'][niv]} · ${qs.length} preguntas en este bloque</b></p>` : ''}${recordatorioEvaluacion('aprendizaje')}
   <div class="row" style="margin-bottom:10px">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<button class="btn ${b === n ? '' : 'sec'} sm" ${ok.includes(n) ? '' : 'disabled title="Bloque sin validar"'} onclick="S.bloquePreg=${n};S.tanda=null;render()">${ok.includes(n) ? '' : '🔒'}${n}</button>`).join('')}</div>
   <div class="row" style="margin-bottom:10px"><button class="btn blue sm" onclick="nuevaTanda()">${tandaBtn}</button>${S.tanda ? '<button class="btn sec sm" onclick="S.tanda=null;render()">Ver todas</button>' : ''}<button class="btn sec sm" onclick="S.verResp={};render()">Ocultar todas</button></div>
   <h3>Bloque ${b}. ${esc(BLOQUES[b - 1].t)}</h3>
   ${lista.map((q, i) => `<div style="border-bottom:1px solid #E5E7EB;padding:10px 0"><b style="color:#1D4E89">${q.deClase ? `<span title="Pregunta creada por la clase">✍️${!prof && q.autor === S.user.key ? ' Tuya' : ''}</span>` : niv === 1 ? '⭐' : (S.tanda ? i + 1 : (niv === 2 ? i + 1 : q.id))}</b> ${esc(q.enunciado)}${q.opciones ? `<div class="small" style="margin-top:4px">${q.opciones.map((o, j) => 'abc'[j] + ') ' + esc(o)).join(' · ')}</div>` : ''}${pistaDe(q)}
     <div style="margin-top:6px">${S.verResp[q.id] ? `<div class="sol"><b>Respuesta:</b> ${esc(q.respuesta)}<div class="small" style="margin-top:4px"><b>Ideas mínimas:</b> ${q.ideas.map(esc).join(' · ')}${q.pagina ? ' · Pág. ' + esc(q.pagina) : ''}</div><button class="btn sec sm" onclick="delete S.verResp['${q.id}'];render()">Ocultar respuesta</button></div>` : `<button class="btn sec sm" onclick="S.verResp['${q.id}']=1;render()">Ver respuesta</button>`}</div></div>`).join('')}</div>`;
 }
-function nuevaTanda() { const niv = S.user.profe ? 0 : nivelDe(S.user.key); let p = bancoNivel(niv).filter(q => q.bloque === S.bloquePreg); if (niv === 0) p = p.concat(extraDe([S.bloquePreg])); S.tanda = barajar(p.map(q => q.id), Math.random()).slice(0, 5); S.verResp = {}; render(); }
+function nuevaTanda() { const niv = S.user.profe ? (S.vistaBanco || 0) : nivelDe(S.user.key); let p = bancoNivel(niv).filter(q => q.bloque === S.bloquePreg); if (niv === 0) p = p.concat(extraDe([S.bloquePreg])); S.tanda = barajar(p.map(q => q.id), Math.random()).slice(0, 5); S.verResp = {}; render(); }
 
 // ---------- Entrenamiento (alumno) ----------
 // El progreso de entrenamiento se guarda en este navegador y no cuenta para la nota.
