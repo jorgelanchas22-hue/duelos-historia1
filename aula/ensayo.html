@@ -1,0 +1,62 @@
+<!doctype html><html lang="es"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><title>Antes del duelo · Triana</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#23465a,#091426 75%);min-height:100vh;color:#fff4db;font:18px/1.5 system-ui;text-align:center}main{max-width:960px;margin:auto;padding:20px}small,strong{color:#ffd084;letter-spacing:2px;font:bold 14px system-ui}h1,h2{font: bold clamp(28px,5vw,46px) Georgia;margin:18px auto}button,a{color:inherit;background:#20384e;border:1px solid #7697a9;font:bold 17px system-ui;padding:13px 18px;border-radius:12px;cursor:pointer;margin:5px;text-decoration:none;display:inline-block}button:hover,button:focus,a:hover{outline:2px solid white}button:first-of-type{background:#ffcf80;color:#142238}canvas{width:100%;border-radius:16px;display:block;margin:16px auto}section{border:1px solid #587488;border-radius:20px;padding:24px;margin:20px auto;background:#0d1d30}p{max-width:640px;margin:16px auto}b{color:#84e4db}footer{margin:20px;font-size:15px;color:#bed3e1}
+</style><main><small>SALESIANOS TRIANA · 2.º ESO · TEMA 6</small>
+<canvas id="film" width="1280" height="720"></canvas><div id="ui"></div>
+<footer>Ensayo sin nota · Sin registro de datos · <button onclick="location.reload()">Inicio</button></footer></main>
+<script>
+const g=film.getContext('2d'),gold='#ffce80',white='#fff4dc',night='#081426'
+const scenes=[
+['TRIANA  /  EDAD MEDIA','La ciudad despierta','Las puertas se abren. Hoy juegas tú.'],
+['ÚLTIMA RONDA','2   –   2','Una pregunta puede decidir el duelo.'],
+['RESPONDE EN VOZ ALTA','¿Cómo se llamaba la asociación','de artesanos de un mismo oficio?'],
+['LA RESPUESTA','Un gremio','Si lo sabías, acabas de ganar el duelo.'],
+['¿TE HAS QUEDADO EN BLANCO?','Quédate con una imagen','Muchos zapateros, un oficio, un gremio.'],
+['SI TU COMPAÑERO NO RESPONDE O FALLA','Te toca responder de memoria','Sin mirar papeles ni el Chromebook.'],
+['EN LA LIGA, JUGAR SUMA','3 por ganar · 1 por perder','Hoy eres rival. Mañana puedes ayudarle a repasar.'],
+['SALESIANOS TRIANA   /   2.º ESO','Duelos de Historia','Busca pareja. Piedra, papel o tijeras… ¡Adelante!']]
+function frame(t){
+let i=Math.min(7,Math.floor(t/5)),u=t%5,[a,b,c]=scenes[i]
+function rect(x,y,w,h,col){g.fillStyle=col;g.fillRect(x,y,w,h)}
+function dot(x,y,r,col){g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+let sky=g.createLinearGradient(0,0,0,720);['#061329','#214461','#ca7157','#ffbd6d'].forEach((v,j)=>sky.addColorStop([0,.57,.8,1][j],v));rect(0,0,1280,720,sky)
+for(let j=1;j<115;j++)dot(j*377%1280,(j*151+480-t*3)%480,1+Math.sin(j+t),white)
+dot(640,603-t*2,105,gold)
+for(let k=0;k<3;k++){
+let col=['#734957','#382f46',night][k]
+for(let j=0;j<24;j++){
+let x=j*76-130-t*(k+1),y=530+k*64+38*Math.sin(j*23+k)
+rect(x,y,78,300,col);g.fillStyle=col;g.beginPath();g.moveTo(x,y);g.lineTo(x+38,y-42);g.lineTo(x+78,y);g.fill()
+for(let n=0;n<3;n++)rect(x+13+n*20,y+14,6,13,(j+n)%3?gold:night)
+}}
+for(let x of [48,1112]){
+rect(x,365,120,400,night);for(let n=0;n<4;n++)rect(x+n*33,343,21,24,night)
+rect(x+58,228,4,126,night);for(let n=0;n<98;n++)rect(x+62+n,233+6*Math.sin(n/18-t*4),1,52-n*.2,x<100?'#cf5057':'#47bbb9')
+for(let n=0;n<3;n++){dot(x+60,410+n*76,8,gold);rect(x+52,410+n*76,16,24,gold)}}
+function label(s,y,size,color,font){g.fillStyle=color;g.textAlign='center';g.font='bold '+size+'px '+font;g.fillText(s,640,y,1010)}
+g.globalAlpha=Math.min(1,u*3,(5-u)*3);label(a,108,25,gold,'sans-serif');label(b,246+20*Math.exp(-4*u),i===1?138:78,white,'Georgia');label(c,330,38,white,'sans-serif');if(i===2)label(String(Math.ceil(5-u)),449,74,gold,'Georgia');g.globalAlpha=1;rect(0,714,t*32,6,gold)}
+let ac,raf,start,elapsed=0
+function play(){
+ac=new AudioContext();for(let j=0;j<80;j++){
+let o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime+j*.5;o.frequency.value=[146.83,220,293.66,349.23,130.81,196,261.63,329.63,116.54,174.61,233.08,293.66,130.81,196,261.63,220][j%16];o.type='triangle';v.gain.setValueAtTime(.001,t);v.gain.linearRampToValueAtTime(.13,t+.03);v.gain.exponentialRampToValueAtTime(.001,t+1);o.connect(v).connect(ac.destination);o.start(t);o.stop(t+1)}
+ui.innerHTML='<button onclick="pauseFilm(this)">Pausa</button><button onclick="intro()">Ir al ensayo</button>'
+function tick(){let t=ac.currentTime;if(t>=40)return intro();frame(t);raf=requestAnimationFrame(tick)}tick()}
+function pauseFilm(btn){if(ac.state==='running'){ac.suspend();btn.textContent='Continuar'}else{ac.resume();btn.textContent='Pausa'}}
+frame(.8);ui.innerHTML='<button onclick="play()">▶ Ver vídeo · 40 s</button><button onclick="intro()">Simular un duelo</button>'
+let names=['Vega','Leo'],p,r,s,q,pool,first,again,miss,log
+const bank=[['¿Cómo se llamaba la asociación de artesanos de un mismo oficio?','Gremio','Agrupaba a artesanos del mismo oficio.'],['¿Verdadero o falso? El arco apuntado es típico del gótico.','Verdadero','Sus dos lados se unen en punta.'],['¿Cómo se llamaba el grupo social urbano formado por comerciantes y artesanos?','Burguesía','Basta con nombrar la burguesía.'],['¿Qué epidemia asoló Europa a mediados del siglo XIV?','Peste negra','También vale peste bubónica.'],['¿En qué lugar elaboraba sus productos un artesano?','Taller u obrador','Vale cualquiera de los dos términos.'],['¿Verdadero o falso? Las ferias dificultaban el comercio.','Falso','Facilitaban encuentros e intercambios.'],['¿Qué elementos de vidrio coloreado iluminaban las catedrales góticas?','Vidrieras','También vale vitrales.'],['¿Quién aprendía un oficio junto a un maestro?','Aprendiz','Es el primer nivel del oficio.']]
+function btn(t,f){return '<button onclick="'+f+'">'+t+'</button>'}
+function show(title,desc,buttons){ui.innerHTML='<section><strong>'+(s?'VEGA　'+s[0]+' – '+s[1]+'　LEO':'DUELOS DE HISTORIA')+'</strong><h2>'+title+'</h2><p>'+desc+'</p>'+buttons+'</section>'}
+function intro(){cancelAnimationFrame(raf);if(ac)ac.close();ac=null;film.hidden=true;film.style.display='none';s=null;show('¿Quién pregunta primero?','Ensayad en pareja con una pantalla o representad ambos papeles. Jugad a piedra, papel o tijeras. Quien gane empieza preguntando. Gana el duelo quien llegue a tres puntos.',btn('Empieza Vega','begin(0)')+btn('Empieza Leo','begin(1)')+btn('Ver ejemplo de 3–2','example()'))}
+function example(){show('Un duelo en cinco rondas',['Vega pregunta y Leo acierta → 0–1','Leo pregunta, Vega falla y Leo acierta → 0–2','Vega pregunta, Leo falla y Vega acierta → 1–2','Leo pregunta y ambos fallan. Respondía Vega → 2–2','Vega pregunta, Leo falla y Vega acierta → 3–2'].join('<br>')+'<p>Vega suma 3 puntos de liga y Leo suma 1.</p>',btn('Probar ahora','intro()'))}
+function begin(i){p=i;s=[0,0];pool=bank.slice();log=[];round()}
+function round(){r=1-p;again=false;if(!pool.length)pool=bank.slice();show(names[p]+' pregunta','Elige una pregunta y léela en voz alta. '+names[r]+' responde de memoria.',pool.slice(0,2).map((a,i)=>btn(a[0],'ask('+i+')')).join(''))}
+function ask(i){q=pool.splice(i,1)[0];show(q[0],names[r]+', responde sin consultar tus apuntes.',btn('Ya he respondido','reply(false)')+btn('No lo sé','reply(true)'))}
+function reply(m){miss=m;show('Aparta la mirada del Chromebook',names[p]+', responde en voz alta y de memoria, sin mirar papeles ni el Chromebook. Si '+names[r]+' no responde o falla, tu respuesta decide el punto. Solo después vuelve a la pantalla.',btn('Mostrar solución','vote(0)'))}
+function vote(i){show(q[1],q[2]+'<p>'+(again?'Revisad la solución y repetid la votación. ':'')+names[i]+', marca lo que ha ocurrido.</p>',(miss?'':btn('Acierta '+names[r],'mark('+i+',0)'))+btn('Solo acierta '+names[p],'mark('+i+',1)')+btn('Fallan ambos','mark('+i+',2)'))}
+function mark(i,v){if(!i){first=v;return vote(1)}if(first!==v){if(!again){again=true;return vote(0)}return show('Pregunta anulada','En un duelo real se avisaría al profesor. El marcador se mantiene.',btn('Otra pregunta','round()'))}
+let w=v===1?p:r;s[w]++;if(v===2)log.push(q[1]);p=r;show('Punto para '+names[w],['Ha acertado quien respondía.','Solo ha acertado quien preguntaba.','Han fallado ambos. El punto es para quien respondía.'][v],s[w]===3?btn('Confirmar · Vega','confirmLeo('+w+')'):btn('Ahora pregunta '+names[p],'round()'))}
+function confirmLeo(w){show('Resultado final','Vega ya ha confirmado. Leo, comprueba el marcador.',btn('Confirmar · Leo','end('+w+')')+btn('Pedir revisión','review()'))}
+function review(){show('Revisión simulada','En clase, explicad al profesor qué punto queréis revisar. Aquí no se envía ningún aviso.',btn('Volver','intro()'))}
+function end(w){show('¡Gana '+names[w]+'!',names[w]+' sumaría 3 puntos de liga y '+names[1-w]+' sumaría 1. Este ensayo no cuenta.'+(log.length?'<p>Repasad juntos estas respuestas · '+log.join(' · ')+'</p>':''),btn('Repetir','intro()'))}
+</script></html>
