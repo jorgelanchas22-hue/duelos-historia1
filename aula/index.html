@@ -2184,10 +2184,17 @@ function vistaNoticias(resumen=false) {
     ]
   ];
   const hoy = Number(new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Madrid',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()).replace(/-/g,''));
+  const horario = {
+    '2ºA': {2:'11:30–12:30',3:'11:30–12:30',4:'09:00–10:00'},
+    '2ºB': {2:'12:30–13:30',3:'09:00–10:00',4:'10:00–11:00'},
+    '2ºC': {1:'10:00–11:00',3:'10:00–11:00',5:'09:00–10:00'}
+  };
+  const semana = c => '<p style="margin:6px 0"><b>Geografía e Historia · '+esc(c)+'</b><br>'+Object.entries(horario[c]).map(([n,h])=>['','Lunes','Martes','Miércoles','Jueves','Viernes'][n]+' '+h).join(' · ')+'</p>';
+  const horaClase = (c,d) => horario[c][new Date(2026,11,d).getDay()] || 'Hora por confirmar';
   function noticia(c) {
     const dias = fechas[c];
     const idx = dias.findIndex(d => 20261200+d >= hoy);
-    const dia = d => new Date(2026,11,d).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'});
+    const dia = d => new Date(2026,11,d).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})+' · '+horaClase(c,d);
     const sesion = idx<0 ? (hoy<20270201 ? '<b>Enero · Calendario provisional.</b> Consulta las fechas de los duelos en Noticias.' : 'Consulta los avisos del profesor.') :
       '<b>'+(20261200+dias[idx]===hoy?'Hoy, ':'Próxima clase, ')+dia(dias[idx])+' · '+sesiones[idx][0]+'</b><br>'+sesiones[idx][1]+
       (20261200+dias[idx]===hoy && dias[idx+1] ? '<br>Próxima clase, '+dia(dias[idx+1])+' · '+sesiones[idx+1][0] : '');
@@ -2199,18 +2206,18 @@ function vistaNoticias(resumen=false) {
     return sesion+'<p style="margin:8px 0"><b>Apuntes validados por bloque</b> · '+al.length+' alumnos<br>'+bloques.filter(b=>b<=6||total(b,'validado')).map(b=>'<span style="display:inline-block;margin-right:12px">B'+b+' <b>'+total(b,'validado')+'/'+al.length+'</b></span>').join('')+'</p>'+
       (rev.length?'Revisad las casillas amarillas del '+rev.join(' y del ')+'.':'Comprobad en Mis apuntes qué bloques os quedan por validar.');
   }
-  if(resumen===true) return `<aside class="card" style="background:#fff5cc;color:#382b08;border:2px solid #e8ad23"><h2 style="color:inherit">📰 Noticias · ${esc(S.clase)}</h2>${noticia(S.clase)} <button class="btn sm" onclick="ir('noticias')">Ver calendario y noticias</button></aside>`;
+  if(resumen===true) return `<aside class="card" style="background:#fff5cc;color:#382b08;border:2px solid #e8ad23"><h2 style="color:inherit">📰 Noticias · ${esc(S.clase)}</h2>${noticia(S.clase)}${semana(S.clase)} <button class="btn sm" onclick="ir('noticias')">Ver calendario y noticias</button></aside>`;
   const cursos = S.user.profe ? [S.clase,...CLASES.filter(c=>c!==S.clase)] : [S.clase];
   return `<article class="card doc">
     <h2>Calendario del Tema 6 · Apuntes, gótico y duelos</h2>
     ${cursos.map(curso => `
       <section class="card">
         <h3>2.º ${esc(curso.slice(-1))}</h3>
-        ${noticia(curso)}
+        ${noticia(curso)}${semana(curso)}
         <details>
           <summary>Calendario de diciembre de 2.º ${esc(curso.slice(-1))}</summary>
           <ul style="padding-left:20px">
-            ${sesiones.map(([titulo, descripcion], i) => `<li><strong>${fechas[curso][i]} de diciembre · ${titulo}.</strong> ${descripcion}</li>`).join('')}
+            ${sesiones.map(([titulo, descripcion], i) => `<li><strong>${fechas[curso][i]} de diciembre · ${horaClase(curso,fechas[curso][i])} · ${titulo}.</strong> ${descripcion}</li>`).join('')}
           </ul>
         </details>
       </section>`).join('')}
