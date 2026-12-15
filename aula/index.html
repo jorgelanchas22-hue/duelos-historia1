@@ -2260,10 +2260,10 @@ function tarjetaBloqueHoy() {
 function vistaInicio() {
   const k = S.user.key, d = dueloActivoDe(k), fila = clasificacion(S.clase).find(x => x.key === k) || {};
   const falt = faltaBloques(k);
-  return `${nivelDe(k) ? `<div class="card"><h2>Tu repaso de Historia</h2><p>Tienes ${nivelDe(k)===1?"5 preguntas cortas":"3 preguntas con dos opciones"} por bloque validado. Practica en Preguntas y Entrenar. Si te atascas al responder, pulsa «Necesito una pista».</p></div>` : ""}${fila.prueba ? `<div class="aviso">📌 Has faltado a ${fila.faltas} jornadas: harás la <b>prueba alternativa</b>. Habla con el profesor.</div>` : ''}
+  return `<aside class="card" style="background:#fff5cc;color:#382b08;border:2px solid #e8ad23;text-align:center"><h2 style="color:inherit">📰 Consulta las noticias cada día de clase</h2><p>Antes de empezar, revisa los avisos de tu grupo, las entregas de apuntes y las próximas actividades.</p><button class="btn" onclick="ir('noticias')">Ver noticias de mi grupo</button></aside>
+  ${nivelDe(k) ? `<div class="card"><h2>Tu repaso de Historia</h2><p>Tienes ${nivelDe(k)===1?"5 preguntas cortas":"3 preguntas con dos opciones"} por bloque validado. Practica en Preguntas y Entrenar. Si te atascas al responder, pulsa «Necesito una pista».</p></div>` : ""}${fila.prueba ? `<div class="aviso">📌 Has faltado a ${fila.faltas} jornadas: harás la <b>prueba alternativa</b>. Habla con el profesor.</div>` : ''}
   ${d ? `<div class="aviso">⚔️ Tienes un duelo en marcha con <b>${esc(corto(nombreDe(d.a === k ? d.b : d.a)))}</b>. <button class="btn sm" onclick="ir('duelo')">Ir al duelo</button></div>` : ''}
   ${d ? '' : tarjetaBloqueHoy()}
-  <div class="card"><h2>📰 Noticias</h2><p>Ya puedes consultar las fechas de los apuntes, la actividad del gótico y los duelos.</p><button class="btn sec sm" onclick="ir('noticias')">Ver calendario del Tema 6</button></div>
   <div class="grid2">
   <div class="card"><h2>📝 Mis apuntes</h2><p>Validados: <b>${validados(k).length} de 10</b></p>
     <p class="small">Para jugar necesitas al menos ${minBloques()} bloques validados. Te preguntarán de los que tengas validados.</p>
