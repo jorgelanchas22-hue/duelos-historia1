@@ -219,40 +219,1054 @@ const CLASSROOM_SCOPES = [
 const DEMO = new URLSearchParams(location.search).has('demo');
 const PROPUESTAS = DEMO; // preguntas creadas por el alumnado: activar cuando estén las reglas de Firebase
 const PREG = BANCO.preguntas;
-const ESENCIALES = new Set(['002','004','005','006','009','011','012','013','015','018','022','023','025','026','028','031','032','035','036','037','041','044','046','048','050','051','055','056','058','059','061','062','064','067','069','071','072','073','074','076','081','083','084','085','090','091','093','094','097','099']);
-const BANCO_ACS = [
- {id:'A01',bloque:1,enunciado:'¿Qué hicieron los campesinos para tener más campos de cultivo?',opciones:['Talar bosques y secar pantanos','Construir castillos','Viajar a América'],respuesta:'Talar bosques y secar pantanos para convertirlos en campos.',ideas:['Talar bosques o secar pantanos'],pagina:''},
- {id:'A02',bloque:1,enunciado:'¿Para qué servía el arado de vertedera?',opciones:['Para moler el trigo','Para remover la tierra más hondo','Para regar los campos'],respuesta:'Para remover la tierra más profundamente.',ideas:['Remover la tierra','Más hondo'],pagina:''},
- {id:'A03',bloque:1,enunciado:'Al haber más alimentos, ¿qué pasó con la población de Europa?',opciones:['Bajó','Siguió igual','Creció mucho'],respuesta:'Creció mucho: casi se duplicó.',ideas:['Creció'],pagina:''},
- {id:'A04',bloque:2,enunciado:'¿Cómo se llamaban los barrios nuevos de artesanos y mercaderes junto a las ciudades?',opciones:['Burgos','Feudos','Monasterios'],respuesta:'Burgos.',ideas:['Burgos'],pagina:''},
- {id:'A05',bloque:2,enunciado:'¿Cómo se llamaba a la gente que vivía en los burgos?',opciones:['Nobles','Burgueses','Siervos'],respuesta:'Burgueses.',ideas:['Burgueses'],pagina:''},
- {id:'A06',bloque:2,enunciado:'¿Quién daba los fueros a las ciudades?',opciones:['El rey','El papa','Los campesinos'],respuesta:'El rey.',ideas:['El rey'],pagina:''},
- {id:'A07',bloque:3,enunciado:'¿De qué vivía la burguesía?',opciones:['De la tierra que trabajaban sus siervos','Del comercio y de la artesanía','De la guerra'],respuesta:'Del comercio, la artesanía y sus negocios.',ideas:['Comercio o artesanía'],pagina:''},
- {id:'A08',bloque:3,enunciado:'¿Qué era una feria?',opciones:['Un mercado grande que se hacía de vez en cuando','Una iglesia','Una escuela'],respuesta:'Un mercado grande y extraordinario que se celebraba cada cierto tiempo.',ideas:['Mercado grande','De vez en cuando'],pagina:''},
- {id:'A09',bloque:3,enunciado:'¿Dónde trabajaba un artesano?',opciones:['En el campo','En un taller en su propia casa','En el castillo'],respuesta:'En un taller en su propia vivienda, que también era tienda.',ideas:['Taller en su casa'],pagina:''},
- {id:'A10',bloque:4,enunciado:'¿Qué era un gremio?',opciones:['Un grupo de artesanos del mismo oficio','Un tipo de barco','Un impuesto'],respuesta:'Una asociación de artesanos del mismo oficio.',ideas:['Artesanos','Mismo oficio'],pagina:''},
- {id:'A11',bloque:4,enunciado:'En el taller, ¿quién era el dueño?',opciones:['El aprendiz','El oficial','El maestro'],respuesta:'El maestro.',ideas:['El maestro'],pagina:''},
- {id:'A12',bloque:4,enunciado:'¿Quién estaba aprendiendo el oficio en el taller?',opciones:['El aprendiz','El maestro','El rey'],respuesta:'El aprendiz.',ideas:['El aprendiz'],pagina:''},
- {id:'A13',bloque:5,enunciado:'Para ser más fuerte que los nobles, ¿en quién se apoyó el rey?',opciones:['En los campesinos','En la burguesía','En los musulmanes'],respuesta:'En la burguesía.',ideas:['Burguesía'],pagina:''},
- {id:'A14',bloque:5,enunciado:'¿Cómo se llamaba la reunión del rey con los estamentos en Castilla?',opciones:['Cortes','Senado','Concilio'],respuesta:'Cortes.',ideas:['Cortes'],pagina:''},
- {id:'A15',bloque:5,enunciado:'¿Qué fueron las Cruzadas?',opciones:['Fiestas de las ciudades','Guerras de cristianos para conquistar Jerusalén','Viajes de comercio a China'],respuesta:'Expediciones militares de los cristianos para conquistar Jerusalén (Tierra Santa).',ideas:['Guerras o expediciones','Jerusalén / Tierra Santa'],pagina:''},
- {id:'A16',bloque:6,enunciado:'Desde el siglo XII, ¿dónde estaba la cultura: en los monasterios o en las ciudades?',opciones:['En las ciudades','En los monasterios','En los castillos'],respuesta:'En las ciudades.',ideas:['Ciudades'],pagina:''},
- {id:'A17',bloque:6,enunciado:'¿En qué idioma se estudiaba en la universidad?',opciones:['En castellano','En árabe','En latín'],respuesta:'En latín.',ideas:['Latín'],pagina:''},
- {id:'A18',bloque:6,enunciado:'Di una universidad medieval de España.',opciones:['Salamanca','Oxford','París'],respuesta:'Salamanca (1218).',ideas:['Salamanca'],pagina:''},
- {id:'A19',bloque:7,enunciado:'En el siglo XIV hubo malas cosechas. ¿Qué pasó entonces?',opciones:['Sobró comida','Hubo hambre','Bajaron los precios'],respuesta:'Hubo hambre (hambrunas) y la comida se encareció.',ideas:['Hambre'],pagina:''},
- {id:'A20',bloque:7,enunciado:'¿En qué año llegó la peste negra a Europa?',opciones:['En 1492','En 1347','En 1066'],respuesta:'En 1347.',ideas:['1347'],pagina:''},
- {id:'A21',bloque:7,enunciado:'¿Cómo llegó la peste a Europa?',opciones:['En barcos','Volando con los pájaros','Por la nieve'],respuesta:'En barcos, con marineros contagiados que llegaban a los puertos.',ideas:['Barcos'],pagina:''},
- {id:'A22',bloque:8,enunciado:'Según los estudios actuales, ¿qué animales transmitían la peste?',opciones:['Las pulgas de las ratas','Los perros','Los caballos'],respuesta:'Las pulgas de las ratas.',ideas:['Pulgas','Ratas'],pagina:''},
- {id:'A23',bloque:8,enunciado:'¿Qué creía mucha gente medieval que era la peste?',opciones:['Un castigo de Dios','Un virus del ordenador','Una comida en mal estado'],respuesta:'Un castigo de Dios por los pecados.',ideas:['Castigo de Dios'],pagina:''},
- {id:'A24',bloque:8,enunciado:'¿Qué era la cuarentena?',opciones:['Una fiesta de cuarenta días','No dejar bajar del barco durante un tiempo','Un tipo de medicina'],respuesta:'No dejar bajar del barco a la tripulación durante un tiempo para no contagiar.',ideas:['No bajar del barco','Un tiempo'],pagina:''},
- {id:'A25',bloque:9,enunciado:'Tras la peste, los señores subieron los impuestos. ¿Qué hicieron los campesinos?',opciones:['Se rebelaron','Se hicieron nobles','Se fueron a la universidad'],respuesta:'Se rebelaron: hubo revueltas campesinas.',ideas:['Revueltas o rebelarse'],pagina:''},
- {id:'A26',bloque:9,enunciado:'¿Cómo acabaron casi todas las revueltas campesinas?',opciones:['Ganaron los campesinos','El ejército las castigó con dureza','Nadie se enteró'],respuesta:'Con una fuerte represión del ejército.',ideas:['Represión / castigo'],pagina:''},
- {id:'A27',bloque:9,enunciado:'¿En qué ciudad empezó la revuelta contra los judíos de 1391?',opciones:['Madrid','Sevilla','Barcelona'],respuesta:'En Sevilla.',ideas:['Sevilla'],pagina:''},
- {id:'A28',bloque:10,enunciado:'¿Qué dos reinos lucharon en la guerra de los Cien Años?',opciones:['Francia e Inglaterra','España y Portugal','Italia y Alemania'],respuesta:'Francia e Inglaterra.',ideas:['Francia','Inglaterra'],pagina:''},
- {id:'A29',bloque:10,enunciado:'¿Qué invento de Gutenberg permitió hacer muchos libros rápido?',opciones:['La brújula','La imprenta','El reloj'],respuesta:'La imprenta (hacia 1450).',ideas:['Imprenta'],pagina:''},
- {id:'A30',bloque:10,enunciado:'¿Qué ciudad conquistaron los turcos otomanos en 1453?',opciones:['Roma','Constantinopla','Jerusalén'],respuesta:'Constantinopla.',ideas:['Constantinopla'],pagina:''}
+const BANCO_PRA = [
+ {
+  "id": "P002",
+  "bloque": 1,
+  "enunciado": "¿Cómo se llama preparar para el cultivo una tierra que antes no se cultivaba?",
+  "respuesta": "Roturación",
+  "ideas": [
+   "Roturación"
+  ],
+  "pagina": "170, 190",
+  "pista": "Empieza por «rotu»."
+ },
+ {
+  "id": "P004",
+  "bloque": 1,
+  "enunciado": "¿Qué se añade al suelo para darle nutrientes?",
+  "respuesta": "Abono",
+  "ideas": [
+   "Abono"
+  ],
+  "pagina": "170",
+  "pista": "Puede hacerse con estiércol."
+ },
+ {
+  "id": "P005",
+  "bloque": 1,
+  "enunciado": "¿En cuántas partes se dividía el campo en la rotación trienal?",
+  "respuesta": "Tres",
+  "ideas": [
+   "Tres"
+  ],
+  "pagina": "170",
+  "pista": "Piensa en el prefijo «tri»."
+ },
+ {
+  "id": "P006",
+  "bloque": 1,
+  "enunciado": "¿Cómo se llama dejar una tierra sin cultivar para que descanse?",
+  "respuesta": "Barbecho",
+  "ideas": [
+   "Barbecho"
+  ],
+  "pagina": "170",
+  "pista": "Empieza por «bar»."
+ },
+ {
+  "id": "P009",
+  "bloque": 1,
+  "enunciado": "Con más alimentos, ¿la población europea creció o disminuyó?",
+  "respuesta": "Creció",
+  "ideas": [
+   "Creció"
+  ],
+  "pagina": "171",
+  "pista": "Había comida para más personas."
+ },
+ {
+  "id": "P011",
+  "bloque": 2,
+  "enunciado": "¿Cómo se llamaba el barrio donde se instalaban artesanos y comerciantes?",
+  "respuesta": "Burgo",
+  "ideas": [
+   "Burgo"
+  ],
+  "pagina": "172",
+  "pista": "Su nombre se parece a «burgués»."
+ },
+ {
+  "id": "P012",
+  "bloque": 2,
+  "enunciado": "¿Cómo se llamaba a los habitantes de los burgos?",
+  "respuesta": "Burgueses",
+  "ideas": [
+   "Burgueses"
+  ],
+  "pagina": "172",
+  "pista": "La palabra empieza por «bur»."
+ },
+ {
+  "id": "P013",
+  "bloque": 2,
+  "enunciado": "¿Cómo se llama lo que sobra después de cubrir las necesidades?",
+  "respuesta": "Excedente",
+  "ideas": [
+   "Excedente"
+  ],
+  "pagina": "172–173",
+  "pista": "Si cosechas diez sacos y usas ocho, te quedan dos."
+ },
+ {
+  "id": "P015",
+  "bloque": 2,
+  "enunciado": "¿Qué documento daba derechos a una ciudad medieval?",
+  "respuesta": "Fuero",
+  "ideas": [
+   "Fuero"
+  ],
+  "pagina": "172–173",
+  "pista": "Empieza por «fue»."
+ },
+ {
+  "id": "P018",
+  "bloque": 2,
+  "enunciado": "¿Cómo se llamaba el grupo que gobernaba la ciudad medieval?",
+  "respuesta": "Concejo",
+  "ideas": [
+   "Concejo"
+  ],
+  "pagina": "172",
+  "pista": "Se escribe con c después de «con»."
+ },
+ {
+  "id": "P022",
+  "bloque": 3,
+  "enunciado": "¿A qué grupo pertenecían los grandes banqueros, a la alta o a la pequeña burguesía?",
+  "respuesta": "Alta burguesía",
+  "ideas": [
+   "Alta burguesía"
+  ],
+  "pagina": "174",
+  "pista": "Eran muy ricos."
+ },
+ {
+  "id": "P023",
+  "bloque": 3,
+  "enunciado": "¿A qué grupo pertenecían los pequeños comerciantes?",
+  "respuesta": "Pequeña burguesía",
+  "ideas": [
+   "Pequeña burguesía"
+  ],
+  "pagina": "174",
+  "pista": "Su nombre indica el tamaño de sus negocios."
+ },
+ {
+  "id": "P025",
+  "bloque": 3,
+  "enunciado": "¿En qué edificio se reunían los mercaderes para negociar?",
+  "respuesta": "Lonja",
+  "ideas": [
+   "Lonja"
+  ],
+  "pagina": "174",
+  "pista": "Empieza por «lon»."
+ },
+ {
+  "id": "P026",
+  "bloque": 3,
+  "enunciado": "¿Qué se celebraba cada semana, el mercado o la feria?",
+  "respuesta": "El mercado",
+  "ideas": [
+   "El mercado"
+  ],
+  "pagina": "174",
+  "pista": "La feria era una ocasión especial."
+ },
+ {
+  "id": "P028",
+  "bloque": 3,
+  "enunciado": "Di una zona europea donde destacó el comercio medieval.",
+  "respuesta": "Flandes o el norte de Italia",
+  "ideas": [
+   "Flandes o el norte de Italia"
+  ],
+  "pagina": "175",
+  "pista": "Una empieza por «Flan»."
+ },
+ {
+  "id": "P031",
+  "bloque": 4,
+  "enunciado": "¿Cómo se llamaba la asociación de artesanos de un mismo oficio?",
+  "respuesta": "Gremio",
+  "ideas": [
+   "Gremio"
+  ],
+  "pagina": "176",
+  "pista": "Empieza por «gre»."
+ },
+ {
+  "id": "P032",
+  "bloque": 4,
+  "enunciado": "¿Para qué se unían los artesanos en un gremio?",
+  "respuesta": "Para ayudarse o defender sus intereses",
+  "ideas": [
+   "Para ayudarse o defender sus intereses"
+  ],
+  "pagina": "176",
+  "pista": "Juntos podían resolver problemas comunes."
+ },
+ {
+  "id": "P035",
+  "bloque": 4,
+  "enunciado": "¿Quién era el dueño del taller?",
+  "respuesta": "El maestro",
+  "ideas": [
+   "El maestro"
+  ],
+  "pagina": "176",
+  "pista": "Era quien enseñaba el oficio."
+ },
+ {
+  "id": "P036",
+  "bloque": 4,
+  "enunciado": "¿Quién cobraba un sueldo, el oficial o el aprendiz?",
+  "respuesta": "El oficial",
+  "ideas": [
+   "El oficial"
+  ],
+  "pagina": "176",
+  "pista": "El aprendiz estaba aprendiendo."
+ },
+ {
+  "id": "P037",
+  "bloque": 4,
+  "enunciado": "¿Cómo se llamaba el trabajo que había que presentar para ser maestro?",
+  "respuesta": "Obra maestra",
+  "ideas": [
+   "Obra maestra"
+  ],
+  "pagina": "177",
+  "pista": "La segunda palabra se parece a «maestro»."
+ },
+ {
+  "id": "P041",
+  "bloque": 5,
+  "enunciado": "¿En qué grupo de las ciudades se apoyó el rey frente a los nobles?",
+  "respuesta": "La burguesía",
+  "ideas": [
+   "La burguesía"
+  ],
+  "pagina": "178",
+  "pista": "Lo formaban comerciantes y artesanos."
+ },
+ {
+  "id": "P044",
+  "bloque": 5,
+  "enunciado": "¿Quién ayudaba al rey a gobernar desde los consejos reales?",
+  "respuesta": "Personas de confianza del rey",
+  "ideas": [
+   "Personas de confianza del rey"
+  ],
+  "pagina": "178",
+  "pista": "Piensa a quién pedirías consejo."
+ },
+ {
+  "id": "P046",
+  "bloque": 5,
+  "enunciado": "¿Cómo se llamaba en Castilla la reunión del rey con los estamentos?",
+  "respuesta": "Cortes",
+  "ideas": [
+   "Cortes"
+  ],
+  "pagina": "178",
+  "pista": "Empieza por «Cor»."
+ },
+ {
+  "id": "P048",
+  "bloque": 5,
+  "enunciado": "¿Qué se compraba y vendía en la simonía?",
+  "respuesta": "Cargos de la Iglesia",
+  "ideas": [
+   "Cargos de la Iglesia"
+  ],
+  "pagina": "179",
+  "pista": "Se pagaba por ocupar un puesto religioso."
+ },
+ {
+  "id": "P050",
+  "bloque": 5,
+  "enunciado": "¿A qué lugar se dirigieron las cruzadas para conquistar Jerusalén?",
+  "respuesta": "Tierra Santa",
+  "ideas": [
+   "Tierra Santa"
+  ],
+  "pagina": "179 (el libro fecha la llamada en 1091; fue en 1095)",
+  "pista": "El nombre tiene dos palabras y empieza por «Tierra»."
+ },
+ {
+  "id": "P051",
+  "bloque": 6,
+  "enunciado": "¿Dónde creció la vida cultural a partir del siglo XII?",
+  "respuesta": "En las ciudades",
+  "ideas": [
+   "En las ciudades"
+  ],
+  "pagina": "180",
+  "pista": "Allí había catedrales y mercados."
+ },
+ {
+  "id": "P055",
+  "bloque": 6,
+  "enunciado": "¿Qué centros de estudio surgieron de las escuelas de las catedrales?",
+  "respuesta": "Las universidades",
+  "ideas": [
+   "Las universidades"
+  ],
+  "pagina": "180",
+  "pista": "Hoy se estudian allí carreras."
+ },
+ {
+  "id": "P056",
+  "bloque": 6,
+  "enunciado": "¿En qué lengua se enseñaba en las universidades medievales?",
+  "respuesta": "Latín",
+  "ideas": [
+   "Latín"
+  ],
+  "pagina": "180",
+  "pista": "Era la lengua de los antiguos romanos."
+ },
+ {
+  "id": "P058",
+  "bloque": 6,
+  "enunciado": "Nombra una universidad medieval de la actual España.",
+  "respuesta": "Salamanca, por ejemplo",
+  "ideas": [
+   "Salamanca, por ejemplo"
+  ],
+  "pagina": "180",
+  "pista": "Empieza por «Sala»."
+ },
+ {
+  "id": "P059",
+  "bloque": 6,
+  "enunciado": "¿Qué aparato mecánico marcaba las horas en la ciudad?",
+  "respuesta": "El reloj",
+  "ideas": [
+   "El reloj"
+  ],
+  "pagina": "181",
+  "pista": "Tiene agujas."
+ },
+ {
+  "id": "P061",
+  "bloque": 7,
+  "enunciado": "¿En qué siglo empezó la gran crisis agrícola medieval?",
+  "respuesta": "Siglo XIV (14)",
+  "ideas": [
+   "Siglo XIV (14)"
+  ],
+  "pagina": "190",
+  "pista": "Fue en los años 1300."
+ },
+ {
+  "id": "P062",
+  "bloque": 7,
+  "enunciado": "Si las tierras nuevas eran poco fértiles, ¿daban mucho o poco alimento?",
+  "respuesta": "Poco",
+  "ideas": [
+   "Poco"
+  ],
+  "pagina": "190",
+  "pista": "Una tierra poco fértil da una cosecha pequeña."
+ },
+ {
+  "id": "P064",
+  "bloque": 7,
+  "enunciado": "¿Cómo se llama la falta grave de alimentos que afecta a mucha gente?",
+  "respuesta": "Hambruna",
+  "ideas": [
+   "Hambruna"
+  ],
+  "pagina": "190",
+  "pista": "Se parece a «hambre»."
+ },
+ {
+  "id": "P067",
+  "bloque": 7,
+  "enunciado": "¿En qué año llegó la peste negra a los puertos europeos del Mediterráneo?",
+  "respuesta": "1347",
+  "ideas": [
+   "1347"
+  ],
+  "pagina": "191",
+  "pista": "Fue un año antes de 1348."
+ },
+ {
+  "id": "P069",
+  "bloque": 7,
+  "enunciado": "¿La falta de higiene facilitaba o frenaba los contagios?",
+  "respuesta": "Los facilitaba",
+  "ideas": [
+   "Los facilitaba"
+  ],
+  "pagina": "191",
+  "pista": "Era difícil mantener limpios los espacios compartidos."
+ },
+ {
+  "id": "P071",
+  "bloque": 8,
+  "enunciado": "¿Cómo explicaban la peste algunas personas de la Edad Media?",
+  "respuesta": "Creían que era un castigo de Dios",
+  "ideas": [
+   "Creían que era un castigo de Dios"
+  ],
+  "pagina": "192 (creencia medieval)",
+  "pista": "Se buscaba una explicación religiosa."
+ },
+ {
+  "id": "P072",
+  "bloque": 8,
+  "enunciado": "¿Qué causaba la peste, una bacteria o un virus?",
+  "respuesta": "Una bacteria",
+  "ideas": [
+   "Una bacteria"
+  ],
+  "pagina": "192 (explicación actual)",
+  "pista": "Empieza por «bac»."
+ },
+ {
+  "id": "P073",
+  "bloque": 8,
+  "enunciado": "¿Cómo se llamaban los bultos que aparecían con la peste?",
+  "respuesta": "Bubones",
+  "ideas": [
+   "Bubones"
+  ],
+  "pagina": "192",
+  "pista": "Se parece a «bubónica»."
+ },
+ {
+  "id": "P074",
+  "bloque": 8,
+  "enunciado": "¿Qué tipo de peste producía bubones?",
+  "respuesta": "La peste bubónica",
+  "ideas": [
+   "La peste bubónica"
+  ],
+  "pagina": "192",
+  "pista": "Usa la palabra «bubón»."
+ },
+ {
+  "id": "P076",
+  "bloque": 8,
+  "enunciado": "¿Quién debía esperar antes de bajar a tierra durante la cuarentena?",
+  "respuesta": "Los tripulantes de los barcos",
+  "ideas": [
+   "Los tripulantes de los barcos"
+  ],
+  "pagina": "192",
+  "pista": "Trabajaban en el mar."
+ },
+ {
+  "id": "P081",
+  "bloque": 9,
+  "enunciado": "¿Qué cereal escaseó y provocó hambre en las ciudades?",
+  "respuesta": "Trigo",
+  "ideas": [
+   "Trigo"
+  ],
+  "pagina": "194",
+  "pista": "Con su harina se hace pan."
+ },
+ {
+  "id": "P083",
+  "bloque": 9,
+  "enunciado": "¿Qué querían dejar de pagar los campesinos a sus señores?",
+  "respuesta": "Las cargas feudales o impuestos",
+  "ideas": [
+   "Las cargas feudales o impuestos"
+  ],
+  "pagina": "194",
+  "pista": "Eran pagos obligatorios."
+ },
+ {
+  "id": "P084",
+  "bloque": 9,
+  "enunciado": "¿Las revueltas campesinas solían estar organizadas o surgían de repente?",
+  "respuesta": "Surgían de repente",
+  "ideas": [
+   "Surgían de repente"
+  ],
+  "pagina": "194",
+  "pista": "Estallaban al crecer la indignación."
+ },
+ {
+  "id": "P085",
+  "bloque": 9,
+  "enunciado": "¿En qué país ocurrió la revuelta campesina de 1358 llamada Jacquerie?",
+  "respuesta": "Francia",
+  "ideas": [
+   "Francia"
+  ],
+  "pagina": "194",
+  "pista": "Su capital es París."
+ },
+ {
+  "id": "P090",
+  "bloque": 9,
+  "enunciado": "¿En qué ciudad empezó la violencia contra los judíos en 1391?",
+  "respuesta": "Sevilla",
+  "ideas": [
+   "Sevilla"
+  ],
+  "pagina": "195",
+  "pista": "Es la ciudad de Triana."
+ },
+ {
+  "id": "P091",
+  "bloque": 10,
+  "enunciado": "¿Qué reino luchó contra Francia en la guerra de los Cien Años?",
+  "respuesta": "Inglaterra",
+  "ideas": [
+   "Inglaterra"
+  ],
+  "pagina": "196",
+  "pista": "Su capital es Londres."
+ },
+ {
+  "id": "P093",
+  "bloque": 10,
+  "enunciado": "¿Qué producto compraba Flandes a Inglaterra?",
+  "respuesta": "Lana",
+  "ideas": [
+   "Lana"
+  ],
+  "pagina": "197",
+  "pista": "Se obtiene de las ovejas."
+ },
+ {
+  "id": "P094",
+  "bloque": 10,
+  "enunciado": "¿Qué reino ganó la guerra de los Cien Años?",
+  "respuesta": "Francia",
+  "ideas": [
+   "Francia"
+  ],
+  "pagina": "196–197",
+  "pista": "Su capital es París."
+ },
+ {
+  "id": "P097",
+  "bloque": 10,
+  "enunciado": "¿Qué ciudad conquistaron los otomanos en 1453?",
+  "respuesta": "Constantinopla",
+  "ideas": [
+   "Constantinopla"
+  ],
+  "pagina": "196",
+  "pista": "Empieza por «Constan»."
+ },
+ {
+  "id": "P099",
+  "bloque": 10,
+  "enunciado": "¿Qué invento permitió copiar muchos libros con rapidez?",
+  "respuesta": "La imprenta",
+  "ideas": [
+   "La imprenta"
+  ],
+  "pagina": "196",
+  "pista": "Su nombre se parece a «imprimir»."
+ }
 ];
-const QMAP = Object.fromEntries(PREG.concat(BANCO_ACS).map(q => [q.id, q]));
+const BANCO_ACS = [
+ {
+  "id": "A01",
+  "bloque": 1,
+  "enunciado": "¿Para qué se talaron bosques?",
+  "respuesta": "Para cultivar la tierra",
+  "pista": "Piensa en sembrar.",
+  "ideas": [
+   "Para cultivar la tierra"
+  ],
+  "opciones": [
+   "Para pescar",
+   "Para cultivar la tierra"
+  ],
+  "pagina": ""
+ },
+ {
+  "id": "A02",
+  "bloque": 1,
+  "enunciado": "¿Para qué servía el arado?",
+  "respuesta": "Para remover la tierra",
+  "pista": "Se usaba en el campo antes de sembrar.",
+  "ideas": [
+   "Para remover la tierra"
+  ],
+  "opciones": [
+   "Para remover la tierra",
+   "Para moler trigo"
+  ],
+  "pagina": ""
+ },
+ {
+  "id": "A03",
+  "bloque": 1,
+  "enunciado": "Con más comida, ¿qué pasó con la población?",
+  "respuesta": "Creció",
+  "pista": "Podían alimentarse más personas.",
+  "ideas": [
+   "Creció"
+  ],
+  "opciones": [
+   "Creció",
+   "Disminuyó"
+  ],
+  "pagina": ""
+ },
+ {
+  "id": "A04",
+  "bloque": 2,
+  "enunciado": "¿Cómo se llamaban los barrios de comerciantes y artesanos?",
+  "respuesta": "Burgos",
+  "pista": "Empieza por «bur».",
+  "ideas": [
+   "Burgos"
+  ],
+  "opciones": [
+   "Monasterios",
+   "Burgos"
+  ],
+  "pagina": ""
+ },
+ {
+  "id": "A05",
+  "bloque": 2,
+  "enunciado": "¿Quién vivía en los burgos?",
+  "respuesta": "Los burgueses",
+  "pista": "El nombre se parece a «burgo».",
+  "ideas": [
+   "Los burgueses"
+  ],
+  "opciones": [
+   "Los burgueses",
+   "Los monjes de clausura"
+  ],
+  "pagina": ""
+ },
+ {
+  "id": "A06",
+  "bloque": 2,
+  "enunciado": "¿Quién podía dar un fuero a una ciudad?",
+  "respuesta": "El rey",
+  "pista": "Llevaba corona.",
+  "ideas": [
+   "El rey"
+  ],
+  "opciones": [
+   "El aprendiz",
+   "El rey"
+  ],
+  "pagina": ""
+ },
+ {
+  "id": "A07",
+  "bloque": 3,
+  "enunciado": "¿A qué se dedicaban los comerciantes?",
+  "respuesta": "A comprar y vender",
+  "pista": "Trabajaban en el mercado.",
+  "ideas": [
+   "A comprar y vender"
+  ],
+  "opciones": [
+   "A cultivar trigo",
+   "A comprar y vender"
+  ],
+  "pagina": ""
+ },
+ {
+  "id": "A08",
+  "bloque": 3,
+  "enunciado": "¿Qué era una feria medieval?",
+  "respuesta": "Un gran mercado",
+  "pista": "Allí se vendían productos.",
+  "ideas": [
+   "Un gran mercado"
+  ],
+  "opciones": [
+   "Un gran mercado",
+   "Una escuela"
+  ],
+  "pagina": ""
+ },
+ {
+  "id": "A09",
+  "bloque": 3,
+  "enunciado": "¿Dónde trabajaba un artesano?",
+  "respuesta": "En un taller",
+  "pista": "Usaba herramientas para fabricar objetos.",
+  "ideas": [
+   "En un taller"
+  ],
+  "opciones": [
+   "En un taller",
+   "En un campo de cultivo"
+  ],
+  "pagina": ""
+ },
+ {
+  "id": "A10",
+  "bloque": 4,
+  "enunciado": "¿Qué era un gremio?",
+  "respuesta": "Un grupo de artesanos",
+  "pista": "Sus miembros tenían el mismo oficio.",
+  "ideas": [
+   "Un grupo de artesanos"
+  ],
+  "opciones": [
+   "Un grupo de soldados",
+   "Un grupo de artesanos"
+  ],
+  "pagina": ""
+ },
+ {
+  "id": "A11",
+  "bloque": 4,
+  "enunciado": "¿Quién dirigía el taller?",
+  "respuesta": "El maestro",
+  "pista": "Era quien enseñaba.",
+  "ideas": [
+   "El maestro"
+  ],
+  "opciones": [
+   "El maestro",
+   "El aprendiz"
+  ],
+  "pagina": ""
+ },
+ {
+  "id": "A12",
+  "bloque": 4,
+  "enunciado": "¿Quién empezaba a aprender el oficio?",
+  "respuesta": "El aprendiz",
+  "pista": "Su nombre se parece a «aprender».",
+  "ideas": [
+   "El aprendiz"
+  ],
+  "opciones": [
+   "El maestro",
+   "El aprendiz"
+  ],
+  "pagina": ""
+ },
+ {
+  "id": "A13",
+  "bloque": 5,
+  "enunciado": "¿Quién ayudó al rey frente a los nobles?",
+  "respuesta": "La burguesía",
+  "pista": "Piensa en los comerciantes.",
+  "ideas": [
+   "La burguesía"
+  ],
+  "opciones": [
+   "La burguesía",
+   "Los nobles rebeldes"
+  ],
+  "pagina": ""
+ },
+ {
+  "id": "A14",
+  "bloque": 5,
+  "enunciado": "¿Cómo se llamaba la reunión del rey y los estamentos en Castilla?",
+  "respuesta": "Cortes",
+  "pista": "Empieza por «Cor».",
+  "ideas": [
+   "Cortes"
+  ],
+  "opciones": [
+   "Gremio",
+   "Cortes"
+  ],
+  "pagina": ""
+ },
+ {
+  "id": "A15",
+  "bloque": 5,
+  "enunciado": "¿Qué fueron las cruzadas?",
+  "respuesta": "Expediciones militares",
+  "pista": "Participaron caballeros.",
+  "ideas": [
+   "Expediciones militares"
+  ],
+  "opciones": [
+   "Ferias comerciales",
+   "Expediciones militares"
+  ],
+  "pagina": ""
+ },
+ {
+  "id": "A16",
+  "bloque": 6,
+  "enunciado": "¿Dónde crecieron las universidades medievales?",
+  "respuesta": "En las ciudades",
+  "pista": "Había calles y plazas.",
+  "ideas": [
+   "En las ciudades"
+  ],
+  "opciones": [
+   "En las ciudades",
+   "En los campos de cultivo"
+  ],
+  "pagina": ""
+ },
+ {
+  "id": "A17",
+  "bloque": 6,
+  "enunciado": "¿Qué lengua se usaba en la universidad medieval?",
+  "respuesta": "Latín",
+  "pista": "Empieza por «la».",
+  "ideas": [
+   "Latín"
+  ],
+  "opciones": [
+   "Latín",
+   "Inglés"
+  ],
+  "pagina": ""
+ },
+ {
+  "id": "A18",
+  "bloque": 6,
+  "enunciado": "¿Qué universidad estaba en la actual España?",
+  "respuesta": "Salamanca",
+  "pista": "París está en Francia.",
+  "ideas": [
+   "Salamanca"
+  ],
+  "opciones": [
+   "París",
+   "Salamanca"
+  ],
+  "pagina": ""
+ },
+ {
+  "id": "A19",
+  "bloque": 7,
+  "enunciado": "¿Qué causaron las malas cosechas?",
+  "respuesta": "Hambre",
+  "pista": "Había poco trigo.",
+  "ideas": [
+   "Hambre"
+  ],
+  "opciones": [
+   "Abundancia de comida",
+   "Hambre"
+  ],
+  "pagina": ""
+ },
+ {
+  "id": "A20",
+  "bloque": 7,
+  "enunciado": "¿Cuándo llegó la peste negra a Europa?",
+  "respuesta": "En 1347",
+  "pista": "Fue en el siglo XIV.",
+  "ideas": [
+   "En 1347"
+  ],
+  "opciones": [
+   "En 1347",
+   "En 1492"
+  ],
+  "pagina": ""
+ },
+ {
+  "id": "A21",
+  "bloque": 7,
+  "enunciado": "¿Cómo llegó la peste a los puertos europeos?",
+  "respuesta": "En barcos",
+  "pista": "Piensa en el mar.",
+  "ideas": [
+   "En barcos"
+  ],
+  "opciones": [
+   "En carros de montaña",
+   "En barcos"
+  ],
+  "pagina": ""
+ },
+ {
+  "id": "A22",
+  "bloque": 8,
+  "enunciado": "¿Qué insectos podían transmitir la peste?",
+  "respuesta": "Las pulgas",
+  "pista": "Podían picar a las personas.",
+  "ideas": [
+   "Las pulgas"
+  ],
+  "opciones": [
+   "Las pulgas",
+   "Las mariposas"
+  ],
+  "pagina": ""
+ },
+ {
+  "id": "A23",
+  "bloque": 8,
+  "enunciado": "¿Qué creían algunas personas medievales sobre la peste?",
+  "respuesta": "Que era un castigo de Dios",
+  "pista": "Tenían miedo y buscaban una explicación religiosa.",
+  "ideas": [
+   "Que era un castigo de Dios"
+  ],
+  "opciones": [
+   "Que era un castigo de Dios",
+   "Que era una buena señal"
+  ],
+  "pagina": ""
+ },
+ {
+  "id": "A24",
+  "bloque": 8,
+  "enunciado": "¿Qué hacían los marineros en cuarentena?",
+  "respuesta": "Esperaban antes de bajar",
+  "pista": "Se intentaba evitar el contagio.",
+  "ideas": [
+   "Esperaban antes de bajar"
+  ],
+  "opciones": [
+   "Bajaban de inmediato",
+   "Esperaban antes de bajar"
+  ],
+  "pagina": ""
+ },
+ {
+  "id": "A25",
+  "bloque": 9,
+  "enunciado": "¿Qué hicieron muchos campesinos al subir los impuestos?",
+  "respuesta": "Se rebelaron",
+  "pista": "Estaban enfadados.",
+  "ideas": [
+   "Se rebelaron"
+  ],
+  "opciones": [
+   "Se rebelaron",
+   "Lo celebraron"
+  ],
+  "pagina": ""
+ },
+ {
+  "id": "A26",
+  "bloque": 9,
+  "enunciado": "¿Cómo acabaron muchas revueltas?",
+  "respuesta": "El ejército las reprimió",
+  "pista": "Los soldados defendían a los señores.",
+  "ideas": [
+   "El ejército las reprimió"
+  ],
+  "opciones": [
+   "Los campesinos ganaron siempre",
+   "El ejército las reprimió"
+  ],
+  "pagina": ""
+ },
+ {
+  "id": "A27",
+  "bloque": 9,
+  "enunciado": "¿Dónde empezaron los ataques contra los judíos de 1391?",
+  "respuesta": "Sevilla",
+  "pista": "Allí está Triana.",
+  "ideas": [
+   "Sevilla"
+  ],
+  "opciones": [
+   "Madrid",
+   "Sevilla"
+  ],
+  "pagina": ""
+ },
+ {
+  "id": "A28",
+  "bloque": 10,
+  "enunciado": "¿Qué países lucharon en la guerra de los Cien Años?",
+  "respuesta": "Francia e Inglaterra",
+  "pista": "Sus capitales son París y Londres.",
+  "ideas": [
+   "Francia e Inglaterra"
+  ],
+  "opciones": [
+   "Francia e Inglaterra",
+   "España y Portugal"
+  ],
+  "pagina": ""
+ },
+ {
+  "id": "A29",
+  "bloque": 10,
+  "enunciado": "¿Qué invento permitía hacer muchos libros?",
+  "respuesta": "La imprenta",
+  "pista": "Se parece a «imprimir».",
+  "ideas": [
+   "La imprenta"
+  ],
+  "opciones": [
+   "La brújula",
+   "La imprenta"
+  ],
+  "pagina": ""
+ },
+ {
+  "id": "A30",
+  "bloque": 10,
+  "enunciado": "¿Qué ciudad conquistaron los otomanos en 1453?",
+  "respuesta": "Constantinopla",
+  "pista": "Empieza por «Con».",
+  "ideas": [
+   "Constantinopla"
+  ],
+  "opciones": [
+   "Constantinopla",
+   "Roma"
+  ],
+  "pagina": ""
+ }
+];
+const bancoNivel = n => n === 1 ? BANCO_PRA : n === 2 ? BANCO_ACS : PREG;
+const iconosTema = ['','🌾','🏘️','🪙','🔨','👑','📚','🌧️','🚢','🌾','📖'];
+function pistaDe(q) {
+  return q.pista ? `<details class="band" style="background:#fff5da;margin:8px 0"><summary style="cursor:pointer;font-weight:bold">💡 Necesito una pista</summary><p>${iconosTema[q.bloque]} ${esc(q.pista)}</p></details>` : '';
+}
+function repasoBreve(b) {
+  if (S.user.profe || !TODOS.includes(b)) return '';
+  const n=nivelDe(S.user.key);
+  if (!n) return '';
+  const claves=['','Más alimentos → crece la población','Burgo → barrio de artesanos y comerciantes','Mercado → compra y venta','Aprendiz → oficial → maestro','Rey + burguesía → más poder para el rey','Universidad → estudios en latín','Malas cosechas → hambre','Cuarentena → separar para evitar contagios','Más impuestos → protestas','Imprenta → más libros'];
+  return `<div class="card"><h2>${iconosTema[b]} Para empezar</h2><p>${claves[b]}</p><p>Lee una idea cada vez. Luego intenta explicarla sin mirar.</p>${validados(S.user.key).includes(b)? bancoNivel(n).filter(q=>q.bloque===b).map(q=>`<details><summary>${esc(q.enunciado)}</summary><p>${esc(q.respuesta)}</p></details>`).join(''): 'Cuando se validen tus apuntes, aquí podrás repasar las preguntas.'}</div>`;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+const QMAP = Object.fromEntries(PREG.concat(BANCO_ACS, BANCO_PRA).map(q => [q.id, q]));
 const CONFIG_DEFECTO = { jornadaActiva: 1, numJornadas: 3, minBloques: 5, objetivoDuelos: 6, retoLibre: false, parejas: {}, bloquesHoy: {} };
 const TODOS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
@@ -463,10 +1477,10 @@ const extraDe = (bl, excluir) => Object.keys(S.extra || {}).map(id => QMAP[id]).
 const qOf = id => QMAP[id] || { id, bloque: 0, enunciado: '(pregunta retirada)', respuesta: '—', ideas: ['—'], pagina: '' };
 function bancoDe(k) {
   const n = nivelDe(k), val = validados(k), bl = val.length ? val : TODOS;
-  if (n === 2) { const p = BANCO_ACS.filter(q => bl.includes(q.bloque)); return p.length >= 6 ? p : BANCO_ACS; }
+  if (n) return bancoNivel(n).filter(q => val.includes(q.bloque));
   const p = PREG.filter(q => bl.includes(q.bloque));
   if (n === 0) return p.concat(extraDe(bl, k));
-  if (n === 1) { const e = p.filter(q => ESENCIALES.has(q.id)); return e.length >= 6 ? e : p; }
+
   return p;
 }
 function candidatas(d) {
@@ -1232,7 +2246,7 @@ function tarjetaBloqueHoy() {
 function vistaInicio() {
   const k = S.user.key, d = dueloActivoDe(k), fila = clasificacion(S.clase).find(x => x.key === k) || {};
   const falt = faltaBloques(k);
-  return `${fila.prueba ? `<div class="aviso">📌 Has faltado a ${fila.faltas} jornadas: harás la <b>prueba alternativa</b>. Habla con el profesor.</div>` : ''}
+  return `${nivelDe(k) ? `<div class="card"><h2>Tu repaso de Historia</h2><p>Tienes ${nivelDe(k)===1?"5 preguntas cortas":"3 preguntas con dos opciones"} por bloque validado. Practica en Preguntas y Entrenar. Si te atascas al responder, pulsa «Necesito una pista».</p></div>` : ""}${fila.prueba ? `<div class="aviso">📌 Has faltado a ${fila.faltas} jornadas: harás la <b>prueba alternativa</b>. Habla con el profesor.</div>` : ''}
   ${d ? `<div class="aviso">⚔️ Tienes un duelo en marcha con <b>${esc(corto(nombreDe(d.a === k ? d.b : d.a)))}</b>. <button class="btn sm" onclick="ir('duelo')">Ir al duelo</button></div>` : ''}
   ${d ? '' : tarjetaBloqueHoy()}
   <div class="card"><h2>📰 Noticias</h2><p>Ya puedes consultar las fechas de los apuntes, la actividad del gótico y los duelos.</p><button class="btn sec sm" onclick="ir('noticias')">Ver calendario del Tema 6</button></div>
@@ -1347,7 +2361,7 @@ function vistaMateriales() {
     <label>Bloque de hoy · ${esc(S.clase)} <select name="bloque">${opciones.join('')}</select></label>
     <button class="btn sm" type="submit">Guardar</button>
   </form>` : hoy === b ? `<div class="card doc"><h2>Al cuaderno</h2><p>${esc(INTRODUCCIONES_DOCENTES[b][3])}</p></div>` : '';
-  const sel = clase + `<div class="row" style="margin-bottom:10px"><button class="btn ${b === 0 ? '' : 'sec'} sm" onclick="S.bloqueMat=0;render()">General</button>${BLOQUES.map(x => `<button class="btn ${b === x.n ? '' : 'sec'} sm" onclick="S.bloqueMat=${x.n};render()">${x.n}</button>`).join('')}<button class="btn ${b === 'guia' ? '' : 'sec'} sm" onclick="S.bloqueMat='guia';render()">Guía de apuntes</button><button class="btn ${b === 'reg' ? '' : 'sec'} sm" onclick="S.bloqueMat='reg';render()">Reglamento</button></div>`;
+  const sel = clase + repasoBreve(b) + `<div class="row" style="margin-bottom:10px"><button class="btn ${b === 0 ? '' : 'sec'} sm" onclick="S.bloqueMat=0;render()">General</button>${BLOQUES.map(x => `<button class="btn ${b === x.n ? '' : 'sec'} sm" onclick="S.bloqueMat=${x.n};render()">${x.n}</button>`).join('')}<button class="btn ${b === 'guia' ? '' : 'sec'} sm" onclick="S.bloqueMat='guia';render()">Guía de apuntes</button><button class="btn ${b === 'reg' ? '' : 'sec'} sm" onclick="S.bloqueMat='reg';render()">Reglamento</button></div>`;
   if (b === 'guia') return sel + `<div class="card doc"><h2>📝 Guía para hacer buenos apuntes</h2>${GUIA_HTML}</div>`;
   if (b === 'reg') return sel + `<div class="card doc"><h2>📜 Reglamento</h2>${reglamentoHTML()}</div>`;
   const introduccion = S.user.profe ? introduccionDocente(b) : '';
@@ -1392,19 +2406,19 @@ function vistaPreguntas() {
   if (!ok.length) return `<div class="card"><h2>❓ Preguntas</h2><p>Todavía no tienes ningún bloque validado. Las preguntas de cada bloque se abren cuando el profesor valida tus apuntes.</p></div>`;
   if (!ok.includes(S.bloquePreg)) { S.bloquePreg = ok[0]; S.tanda = null; }
   const b = S.bloquePreg, niv = prof ? 0 : nivelDe(S.user.key);
-  let qs = (niv === 2 ? BANCO_ACS : PREG).filter(q => q.bloque === b);
-  if (niv === 1) qs = qs.filter(q => ESENCIALES.has(q.id)).concat(qs.filter(q => !ESENCIALES.has(q.id)));
+  let qs = bancoNivel(niv).filter(q => q.bloque === b);
+
   if (niv === 0) qs = qs.concat(extraDe([b]));
-  const lista = S.tanda ? S.tanda.map(id => QMAP[id]).filter(q => q?.bloque === b) : qs;
-  const tandaBtn = niv === 1 ? '⭐ Tanda de las importantes' : '🎲 Tanda de 5 al azar';
+  const lista = S.tanda ? S.tanda.map(id => QMAP[id]).filter(q => qs.includes(q)) : qs;
+  const tandaBtn = niv === 2 ? 'Mezclar las 3 preguntas' : niv === 1 ? '⭐ Tanda de las importantes' : '🎲 Tanda de 5 al azar';
   return `<div class="card"><h2>❓ Preguntas para estudiar</h2>${recordatorioEvaluacion('aprendizaje')}
   <div class="row" style="margin-bottom:10px">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<button class="btn ${b === n ? '' : 'sec'} sm" ${ok.includes(n) ? '' : 'disabled title="Bloque sin validar"'} onclick="S.bloquePreg=${n};S.tanda=null;render()">${ok.includes(n) ? '' : '🔒'}${n}</button>`).join('')}</div>
   <div class="row" style="margin-bottom:10px"><button class="btn blue sm" onclick="nuevaTanda()">${tandaBtn}</button>${S.tanda ? '<button class="btn sec sm" onclick="S.tanda=null;render()">Ver todas</button>' : ''}<button class="btn sec sm" onclick="S.verResp={};render()">Ocultar todas</button></div>
   <h3>Bloque ${b}. ${esc(BLOQUES[b - 1].t)}</h3>
-  ${lista.map((q, i) => `<div style="border-bottom:1px solid #E5E7EB;padding:10px 0"><b style="color:#1D4E89">${q.deClase ? `<span title="Pregunta creada por la clase">✍️${!prof && q.autor === S.user.key ? ' Tuya' : ''}</span>` : niv === 1 && ESENCIALES.has(q.id) ? '⭐' : (S.tanda ? i + 1 : (niv === 2 ? i + 1 : q.id))}</b> ${esc(q.enunciado)}${q.opciones ? `<div class="small" style="margin-top:4px">${q.opciones.map((o, j) => 'abc'[j] + ') ' + esc(o)).join(' · ')}</div>` : ''}
+  ${lista.map((q, i) => `<div style="border-bottom:1px solid #E5E7EB;padding:10px 0"><b style="color:#1D4E89">${q.deClase ? `<span title="Pregunta creada por la clase">✍️${!prof && q.autor === S.user.key ? ' Tuya' : ''}</span>` : niv === 1 ? '⭐' : (S.tanda ? i + 1 : (niv === 2 ? i + 1 : q.id))}</b> ${esc(q.enunciado)}${q.opciones ? `<div class="small" style="margin-top:4px">${q.opciones.map((o, j) => 'abc'[j] + ') ' + esc(o)).join(' · ')}</div>` : ''}${pistaDe(q)}
     <div style="margin-top:6px">${S.verResp[q.id] ? `<div class="sol"><b>Respuesta:</b> ${esc(q.respuesta)}<div class="small" style="margin-top:4px"><b>Ideas mínimas:</b> ${q.ideas.map(esc).join(' · ')}${q.pagina ? ' · Pág. ' + esc(q.pagina) : ''}</div><button class="btn sec sm" onclick="delete S.verResp['${q.id}'];render()">Ocultar respuesta</button></div>` : `<button class="btn sec sm" onclick="S.verResp['${q.id}']=1;render()">Ver respuesta</button>`}</div></div>`).join('')}</div>`;
 }
-function nuevaTanda() { const niv = S.user.profe ? 0 : nivelDe(S.user.key); let p = (niv === 2 ? BANCO_ACS : PREG).filter(q => q.bloque === S.bloquePreg); if (niv === 0) p = p.concat(extraDe([S.bloquePreg])); if (niv === 1) { const e = p.filter(q => ESENCIALES.has(q.id)); if (e.length >= 3) p = e; } S.tanda = barajar(p.map(q => q.id), Math.random()).slice(0, 5); S.verResp = {}; render(); }
+function nuevaTanda() { const niv = S.user.profe ? 0 : nivelDe(S.user.key); let p = bancoNivel(niv).filter(q => q.bloque === S.bloquePreg); if (niv === 0) p = p.concat(extraDe([S.bloquePreg])); S.tanda = barajar(p.map(q => q.id), Math.random()).slice(0, 5); S.verResp = {}; render(); }
 
 // ---------- Entrenamiento (alumno) ----------
 // El progreso de entrenamiento se guarda en este navegador y no cuenta para la nota.
@@ -1420,8 +2434,8 @@ function entGuardar(o) { try { localStorage.setItem(entKey(), JSON.stringify(o))
 const azar = a => a[Math.floor(Math.random() * a.length)];
 function estudioDe() {
   const prof = S.user.profe, niv = prof ? 0 : nivelDe(S.user.key), ok = prof ? TODOS : validados(S.user.key);
-  let qs = (niv === 2 ? BANCO_ACS : PREG).filter(q => ok.includes(q.bloque));
-  if (niv === 1) { const e = qs.filter(q => ESENCIALES.has(q.id)); if (e.length >= 6) qs = e; }
+  let qs = bancoNivel(niv).filter(q => ok.includes(q.bloque));
+
   if (niv === 0 && PROPUESTAS) qs = qs.concat(extraDe(ok));
   return { qs, ok };
 }
@@ -1445,7 +2459,7 @@ function vistaEntrenar() {
   return `<div class="card"><h2>🎯 Entrena para los duelos</h2>
   <p class="small" style="margin-bottom:10px">Como en un duelo de verdad: lee la pregunta, <b>responde en voz alta o en tu cabeza</b>, mira la solución y sé sincero al marcar cómo te ha ido. Solo tú ves esto y <b>no cuenta para la nota</b>.</p>
   <div class="grid2">
-    <div class="card" style="background:#F9FAFB"><h3>⚔️ Duelo contra el Cronista</h3><p class="small">${RIVAL.cara} <i>${esc(RIVAL.nombre)}</i> te reta: 6 preguntas por cabeza. ¿Quién sabe más del Tema 6?</p><button class="btn" style="margin-top:8px" onclick="entEmpezar('duelo')">¡Al duelo!</button></div>
+    <div class="card" style="background:#F9FAFB"><h3>⚔️ Duelo contra el Cronista</h3><p class="small">${RIVAL.cara} <i>${esc(RIVAL.nombre)}</i> te reta: hasta 6 preguntas por cabeza. ¿Quién sabe más del Tema 6?</p><button class="btn" style="margin-top:8px" onclick="entEmpezar('duelo')">¡Al duelo!</button></div>
     <div class="card" style="background:#F9FAFB"><h3>🔁 Mis fallos</h3><p class="small">Las preguntas que marcaste como «No la sabía» o «A medias». Tienes <b>${fallos}</b>.</p><button class="btn ${fallos ? '' : 'sec'}" style="margin-top:8px" ${fallos ? '' : 'disabled'} onclick="entEmpezar('fallos')">Repasar fallos</button></div>
     <div class="card" style="background:#F9FAFB"><h3>⏱️ Contrarreloj</h3><p class="small">60 segundos: ¿cuántas sabes? Tu récord: <b>${rec}</b>.</p><button class="btn" style="margin-top:8px" onclick="entEmpezar('reloj')">¡Empieza!</button></div>
   </div></div>
@@ -1515,7 +2529,7 @@ function vistaEntSesion() {
   const ultimoRival = e.modo === 'duelo' && e.i > 0 && !e.ver ? `<p class="small">${RIVAL.cara} En su turno, el Cronista ${e.rival[e.i - 1] === 1 ? 'acertó ✅' : e.rival[e.i - 1] === 0.5 ? 'acertó a medias 🤏' : 'falló ❌'}.</p>` : '';
   return `<div class="card">${top}${ultimoRival}
     <div class="small" style="margin-top:10px">Bloque ${q.bloque}. ${esc((BLOQUES[q.bloque - 1] || {}).t || '')}${q.deClase ? ' · ✍️ de la clase' : ''}</div>
-    <div class="enun">${esc(q.enunciado)}</div>
+    <div class="enun">${esc(q.enunciado)}</div>${e.ver ? "" : pistaDe(q)}
     ${q.opciones ? `<div class="band" style="background:#F3F4F6">${q.opciones.map((o, i) => `<div style="margin:4px 0"><b>${'abc'[i]})</b> ${esc(o)}</div>`).join('')}</div>` : ''}
     ${e.ver ? `<div class="sol"><b>Respuesta:</b> ${esc(q.respuesta)}<div style="margin-top:6px"><b>Ideas mínimas:</b> ${q.ideas.map(esc).join(' · ')}</div>${q.pagina ? `<div class="small">Libro, pág. ${esc(q.pagina)}</div>` : ''}</div>
       <p style="text-align:center;margin:8px 0"><b>¿Cómo te ha ido?</b></p>
@@ -1635,10 +2649,11 @@ function vistaDuelo() {
   } else {
     const q = qOf(ron.qid);
     const preguntaPendiente = ron.fase === 'responder' && !ron.respondio;
-    const mostrarEnunciado = preguntaPendiente && (soyPreg ? !ron.leida : ron.leida && q.opciones);
+    const mostrarEnunciado = preguntaPendiente && (soyPreg ? !ron.leida : ron.leida && (q.opciones || q.pista));
     cuerpo = `<div class="small">Bloque ${q.bloque} · pregunta ${esc(preg)}, responde ${esc(resp)}</div>`;
     if (mostrarEnunciado) cuerpo += `<div class="enun">${esc(q.enunciado)}</div>`;
     if (!soyPreg && preguntaPendiente && ron.leida && q.opciones) cuerpo += `<div class="band" style="background:#F3F4F6"><div class="small" style="margin-bottom:6px">Piensa en cuál es:</div>${q.opciones.map((o, i) => `<div style="font-size:1.1rem;margin:4px 0"><b>${'abc'[i]})</b> ${esc(o)}</div>`).join('')}</div>`;
+    if (!soyPreg && preguntaPendiente && ron.leida) cuerpo += pistaDe(q);
     if (ron.fase === 'responder') {
       if (!soyPreg && !ron.leida && !ron.respondio) cuerpo += '<p>Escucha la pregunta. Cuando tu compañero la marque como leída, podrás indicar si has respondido.</p>';
       else if (!soyPreg) cuerpo += ron.respondio ? `<p class="ok">Has dicho: ${ron.respondio === 'si' ? 'ya he respondido' : 'no lo sé'}. Ahora ${esc(preg)} dice su respuesta.</p>` : `<p>Responde <b>en voz alta</b>, de memoria. Después pulsa:</p><div class="grid2"><button class="btn big" onclick='respondio(${JSON.stringify({ id: d.id })},"si")'>Ya he respondido</button><button class="btn big sec" onclick='respondio(${JSON.stringify({ id: d.id })},"no")'>No lo sé</button></div>`;
@@ -1829,7 +2844,7 @@ function exportarCSV() {
 }
 function pruebaAlternativa(k) {
   const n = nivelDe(k), al = nombreDe(k);
-  let pool = n === 2 ? BANCO_ACS.slice() : PREG.filter(q => n !== 1 || ESENCIALES.has(q.id));
+  let pool = bancoNivel(n).slice();
   const porB = {}; barajar(pool, Math.random()).forEach(q => (porB[q.bloque] = porB[q.bloque] || []).push(q));
   const sel = TODOS.map(b => (porB[b] || [])[0]).filter(Boolean).slice(0, 10);
   const w = window.open('', '_blank'); if (!w) return toast('Permite las ventanas emergentes para generar la prueba.');
@@ -2023,7 +3038,7 @@ function vistaAjustes() {
     </form>
   </details>
   ${DEMO || med.length ? `<details class="card"><summary style="cursor:pointer;font-weight:700">🔒 Ajustes individuales · ${S.clase} ${nMed ? '(' + nMed + ')' : ''}</summary>
-  <p class="small" style="margin:8px 0">Solo los ves tú. <b>PRA:</b> en sus duelos le salen las preguntas esenciales y estudia con ellas marcadas con ⭐. <b>ACS:</b> en sus duelos le salen preguntas adaptadas y ve tres opciones en su pantalla mientras responde; en Preguntas estudia el banco adaptado. Para los demás todo es igual: nadie ve etiquetas.</p>
+  <p class="small">Solo tú ves los perfiles. PRA · 5 preguntas breves por bloque. ACS · 3 preguntas con dos opciones por bloque. Ambos tienen pistas privadas y repaso en Materiales.</p>
   <table>${med.map(a => `<tr><td>${esc(a.nombre)}</td><td><select onchange="setNivel('${a.key}',this.value)">${['—', 'PRA', 'ACS'].map((l, i) => `<option value="${i}" ${nivelDe(a.key) === i ? 'selected' : ''}>${l}</option>`).join('')}</select></td></tr>`).join('')}</table></details>` : ''}
   <div class="card"><h2>👥 Alumnos (desde Classroom)</h2><table>${CLASES.map(c => `<tr><td>${c}</td><td>${alumnosDe(c).length} alumnos</td></tr>`).join('')}</table><div style="margin-top:10px">${cls}</div>
   <p class="small" style="margin-top:8px">Se guarda nombre y correo del colegio de cada alumno para que entre con su cuenta.</p>
