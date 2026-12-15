@@ -1407,7 +1407,15 @@ function escuchaClase() {
   if (!S.user?.profe && !S.user?.clase && !DEMO) return;
   const c = S.clase; S.apuntes = {}; S.duelos = {}; S.asistencia = {}; S.incidencias = {}; S.notas = {}; S.propias = {}; S.propuestas = {}; S.extra = {};
   if (PROPUESTAS) subsClase.push(store.on('extra/' + c, v => { S.extra = v || {}; registrarExtra(); render(); }));
-  subsClase.push(store.on('apuntes/' + c, v => { S.apuntes = v || {}; render(); }));
+  S.resumenApuntes = {};
+  for (const grupo of (S.user?.profe ? CLASES : [c])) {
+    subsClase.push(store.on('apuntes/' + grupo, v => {
+      if (S.clase !== c || !S.user) return;
+      if (grupo === c) S.apuntes = v || {};
+      S.resumenApuntes[grupo] = v || {};
+      if (grupo === c || S.vista === 'noticias') render();
+    }));
+  }
   subsClase.push(store.on('duelos/' + c, v => { S.duelos = v || {}; render(); }));
   subsClase.push(store.on('asistencia/' + c, v => { S.asistencia = v || {}; render(); }));
   if (S.user && S.user.profe) {
@@ -2137,22 +2145,18 @@ function guardarBorradorGotico(form) {
   }
 }
 
-function vistaNoticias() {
+let fechaPanel = new Date().toLocaleDateString('es-ES',{timeZone:'Europe/Madrid'});
+function actualizarDiaPanel(){
+  const fecha = new Date().toLocaleDateString('es-ES',{timeZone:'Europe/Madrid'});
+  if(fecha!==fechaPanel && !document.hidden){
+    fechaPanel=fecha;
+    if(S.user && ['revision','noticias'].includes(S.vista)) render();
+  }
+}
+document.addEventListener('visibilitychange',actualizarDiaPanel);
+setInterval(actualizarDiaPanel,60000);
+function vistaNoticias(resumen=false) {
   const fechas = {"2ºA":[10,15,16,17,22,23],"2ºB":[10,15,16,17,22,23],"2ºC":[11,14,16,18,21,23]};
-  const seguimiento = {
-    '2ºA': {
-      validados: 'De 28 alumnos, 26 tienen validado el bloque 1, 24 el 2, 15 el 3, 5 el 4 y 1 en cada uno de los bloques 5 y 6.',
-      proximaClase: 'Quedan 13 cuadernos por validar en el bloque 3. Comprobad los tres primeros bloques y traed el cuaderno para trabajar los puntos 4 y 5.'
-    },
-    '2ºB': {
-      validados: 'De 29 alumnos, 26 tienen validado el bloque 1, 28 el 2, 19 el 3, 9 el 4 y 1 en cada uno de los bloques 5 y 6.',
-      proximaClase: 'Hay dos correcciones pendientes en el bloque 1. Si lo tenéis en amarillo, revisadlo. Comprobad también el bloque 3 antes de continuar con los puntos 4 y 5.'
-    },
-    '2ºC': {
-      validados: 'De 29 alumnos, 27 tienen validado el bloque 1, 24 el 2, 19 el 3, 11 el 4 y 2 el 5. El bloque 6 aún no tiene validaciones.',
-      proximaClase: 'Hay una corrección pendiente en el bloque 3 y otra en el 4. Revisad las casillas amarillas y traed el cuaderno para trabajar los puntos 4 y 5.'
-    }
-  };
   const sesiones = [
     [
       "Introducción y punto 1",
@@ -2179,15 +2183,30 @@ function vistaNoticias() {
       "Terminamos la actividad y revisamos qué queda por completar en los puntos 1–6."
     ]
   ];
-  const cursos = S.user.profe ? CLASES : [S.clase];
+  const hoy = Number(new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Madrid',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()).replace(/-/g,''));
+  function noticia(c) {
+    const dias = fechas[c];
+    const idx = dias.findIndex(d => 20261200+d >= hoy);
+    const dia = d => new Date(2026,11,d).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'});
+    const sesion = idx<0 ? (hoy<20270201 ? '<b>Enero · Calendario provisional.</b> Consulta las fechas de los duelos en Noticias.' : 'Consulta los avisos del profesor.') :
+      '<b>'+(20261200+dias[idx]===hoy?'Hoy, ':'Próxima clase, ')+dia(dias[idx])+' · '+sesiones[idx][0]+'</b><br>'+sesiones[idx][1]+
+      (20261200+dias[idx]===hoy && dias[idx+1] ? '<br>Próxima clase, '+dia(dias[idx+1])+' · '+sesiones[idx+1][0] : '');
+    const al=alumnosDe(c), datos=S.resumenApuntes?.[c];
+    if(!datos || !al.length) return sesion+'<p>Esperando datos de apuntes…</p>';
+    const bloques=Array.from({length:10},(_,i)=>i+1);
+    const total=(b,e)=>al.filter(a=>datos[a.key]?.[b]?.estado===e).length;
+    const rev=bloques.filter(b=>total(b,'revision')).map(b=>'bloque '+b+' ('+total(b,'revision')+')');
+    return sesion+'<p style="margin:8px 0"><b>Apuntes validados por bloque</b> · '+al.length+' alumnos<br>'+bloques.filter(b=>b<=6||total(b,'validado')).map(b=>'<span style="display:inline-block;margin-right:12px">B'+b+' <b>'+total(b,'validado')+'/'+al.length+'</b></span>').join('')+'</p>'+
+      (rev.length?'Revisad las casillas amarillas del '+rev.join(' y del ')+'.':'Comprobad en Mis apuntes qué bloques os quedan por validar.');
+  }
+  if(resumen===true) return `<aside class="card" style="background:#fff5cc;color:#382b08;border:2px solid #e8ad23"><h2 style="color:inherit">📰 Noticias · ${esc(S.clase)}</h2>${noticia(S.clase)} <button class="btn sm" onclick="ir('noticias')">Ver calendario y noticias</button></aside>`;
+  const cursos = S.user.profe ? [S.clase,...CLASES.filter(c=>c!==S.clase)] : [S.clase];
   return `<article class="card doc">
     <h2>Calendario del Tema 6 · Apuntes, gótico y duelos</h2>
-    <p class="small">Avance de apuntes a <time datetime="2026-12-15">15 de diciembre de 2026</time></p>
     ${cursos.map(curso => `
       <section class="card">
         <h3>2.º ${esc(curso.slice(-1))}</h3>
-        <p><strong>Validados en la app.</strong> ${seguimiento[curso].validados}</p>
-        <p><strong>Miércoles 16 de diciembre.</strong> ${seguimiento[curso].proximaClase}</p>
+        ${noticia(curso)}
         <details>
           <summary>Calendario de diciembre de 2.º ${esc(curso.slice(-1))}</summary>
           <ul style="padding-left:20px">
@@ -2725,7 +2744,7 @@ function vistaRevision() {
   if (!al.length) return `<div class="card"><p>No hay alumnos en ${S.clase}. Impórtalos en <b>Alumnos y jornadas</b>.</p></div>`;
   const pend = apuntesPorRevisar(al);
   const col = e => e === 'validado' ? '#86EFAC' : e === 'revision' ? '#FCD34D' : '#E5E7EB';
-  return `<div class="card"><h2>✅ Revisión de apuntes · ${S.clase}</h2>
+  return `${vistaNoticias(true)}<div class="card"><h2>✅ Revisión de apuntes · ${S.clase}</h2>
   ${recordatorioEvaluacion('apuntes')}
   ${pend.length ? `<div class="aviso"><button class="btn sm" onclick="abrirApunte('${pend[0].a.key}',${pend[0].b},true)">Revisar pendientes (${pend.length})</button> ${pend.map(p => `<button class="btn sm sec" style="margin:2px" onclick="abrirApunte('${p.a.key}',${p.b})">${esc(corto(p.a.nombre))} · B${p.b}</button>`).join('')}</div>` : ''}
   <p class="small" style="margin-bottom:8px">Pulsa una casilla para cambiar su estado. Gris = pendiente · amarillo = necesita revisión · verde = validado · punto azul = revisión pedida.</p>
