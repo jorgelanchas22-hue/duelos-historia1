@@ -2141,16 +2141,16 @@ function vistaNoticias() {
   const fechas = {"2ºA":[10,15,16,17,22,23],"2ºB":[10,15,16,17,22,23],"2ºC":[11,14,16,18,21,23]};
   const seguimiento = {
     '2ºA': {
-      validados: '26 de 28 en el bloque 1, 19 de 28 en el 2 y 8 de 28 en el 3.',
-      proximaClase: 'Revisaremos los apuntes del bloque 2 y continuaremos con el 3.'
+      validados: 'De 28 alumnos, 26 tienen validado el bloque 1, 24 el 2, 15 el 3, 5 el 4 y 1 en cada uno de los bloques 5 y 6.',
+      proximaClase: 'Quedan 13 cuadernos por validar en el bloque 3. Comprobad los tres primeros bloques y traed el cuaderno para trabajar los puntos 4 y 5.'
     },
     '2ºB': {
-      validados: '25 de 29 en el bloque 1, 20 de 29 en el 2 y 11 de 29 en el 3.',
-      proximaClase: 'Atenderemos las dos solicitudes de revisión del bloque 2 y las tres correcciones marcadas en los bloques 1 y 2. Después continuaremos con el 3.'
+      validados: 'De 29 alumnos, 26 tienen validado el bloque 1, 28 el 2, 19 el 3, 9 el 4 y 1 en cada uno de los bloques 5 y 6.',
+      proximaClase: 'Hay dos correcciones pendientes en el bloque 1. Si lo tenéis en amarillo, revisadlo. Comprobad también el bloque 3 antes de continuar con los puntos 4 y 5.'
     },
     '2ºC': {
-      validados: '20 de 29 en el bloque 1, 9 de 29 en el 2 y 1 de 29 en el 3.',
-      proximaClase: 'Atenderemos las cuatro solicitudes de revisión y dedicaremos tiempo a completar o revisar el bloque 2 antes de avanzar con el 3.'
+      validados: 'De 29 alumnos, 27 tienen validado el bloque 1, 24 el 2, 19 el 3, 11 el 4 y 2 el 5. El bloque 6 aún no tiene validaciones.',
+      proximaClase: 'Hay una corrección pendiente en el bloque 3 y otra en el 4. Revisad las casillas amarillas y traed el cuaderno para trabajar los puntos 4 y 5.'
     }
   };
   const sesiones = [
@@ -2182,12 +2182,12 @@ function vistaNoticias() {
   const cursos = S.user.profe ? CLASES : [S.clase];
   return `<article class="card doc">
     <h2>Calendario del Tema 6 · Apuntes, gótico y duelos</h2>
-    <p class="small">Avance de apuntes a <time datetime="2026-12-10">10 de diciembre de 2026</time></p>
+    <p class="small">Avance de apuntes a <time datetime="2026-12-15">15 de diciembre de 2026</time></p>
     ${cursos.map(curso => `
       <section class="card">
         <h3>2.º ${esc(curso.slice(-1))}</h3>
         <p><strong>Validados en la app.</strong> ${seguimiento[curso].validados}</p>
-        <p><strong>Próxima clase.</strong> ${seguimiento[curso].proximaClase}</p>
+        <p><strong>Miércoles 16 de diciembre.</strong> ${seguimiento[curso].proximaClase}</p>
         <details>
           <summary>Calendario de diciembre de 2.º ${esc(curso.slice(-1))}</summary>
           <ul style="padding-left:20px">
