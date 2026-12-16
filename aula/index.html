@@ -2454,11 +2454,31 @@ function vistaPreguntas() {
   return `<div class="card"><h2>❓ Preguntas para estudiar</h2>
   ${prof ? `<div class="row" style="margin:12px 0" role="group" aria-label="Banco de preguntas">${['Ordinarias','PRA','ACS'].map((label,i)=>`<button class="btn ${niv===i?'blue':'sec'}" aria-pressed="${niv===i}" onclick="S.vistaBanco=${i};S.tanda=null;S.verResp={};render()">${label}</button>`).join('')}</div><p><b>${['Ordinarias','PRA','ACS'][niv]} · ${qs.length} preguntas en este bloque</b></p>` : ''}${recordatorioEvaluacion('aprendizaje')}
   <div class="row" style="margin-bottom:10px">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<button class="btn ${b === n ? '' : 'sec'} sm" ${ok.includes(n) ? '' : 'disabled title="Bloque sin validar"'} onclick="S.bloquePreg=${n};S.tanda=null;render()">${ok.includes(n) ? '' : '🔒'}${n}</button>`).join('')}</div>
-  <div class="row" style="margin-bottom:10px"><button class="btn blue sm" onclick="nuevaTanda()">${tandaBtn}</button>${S.tanda ? '<button class="btn sec sm" onclick="S.tanda=null;render()">Ver todas</button>' : ''}<button class="btn sec sm" onclick="S.verResp={};render()">Ocultar todas</button></div>
+  <div class="row" style="margin-bottom:10px"><button class="btn blue sm" onclick="nuevaTanda()">${tandaBtn}</button>${S.tanda ? '<button class="btn sec sm" onclick="S.tanda=null;render()">Ver todas</button>' : ''}<button class="btn sec sm" onclick="S.verResp={};render()">Ocultar todas</button><button class="btn sm" onclick="preguntasPDF('bloque')">📄 PDF de este bloque</button>${ok.length > 1 ? `<button class="btn sm" onclick="preguntasPDF('todos')">📄 PDF de ${prof ? 'todos los bloques' : 'mis bloques'}</button>` : ''}</div>
   <h3>Bloque ${b}. ${esc(BLOQUES[b - 1].t)}</h3>
   ${niv === 0 ? temaCompleto(b) : ""}
   ${lista.map((q, i) => `<div style="border-bottom:1px solid #E5E7EB;padding:10px 0"><b style="color:#1D4E89">${q.deClase ? `<span title="Pregunta creada por la clase">✍️${!prof && q.autor === S.user.key ? ' Tuya' : ''}</span>` : niv === 1 ? '⭐' : (S.tanda ? i + 1 : (niv === 2 ? i + 1 : q.id))}</b> ${esc(q.enunciado)}${q.opciones ? `<div class="small" style="margin-top:4px">${q.opciones.map((o, j) => 'abc'[j] + ') ' + esc(o)).join(' · ')}</div>` : ''}${pistaDe(q)}
     <div style="margin-top:6px">${S.verResp[q.id] ? `<div class="sol"><b>Respuesta:</b> ${esc(q.respuesta)}${q.explicacion ? `<div class="small">Explicación para repasar: ${esc(q.explicacion)}</div>` : ""}${ampliarSolucion(q)}<div class="small" style="margin-top:4px"><b>Ideas mínimas:</b> ${q.ideas.map(esc).join(' · ')}${q.pagina ? ' · Pág. ' + esc(q.pagina) : ''}</div><button class="btn sec sm" onclick="delete S.verResp['${q.id}'];render()">Ocultar respuesta</button></div>` : `<button class="btn sec sm" onclick="S.verResp['${q.id}']=1;render()">Ver respuesta</button>`}</div></div>`).join('')}</div>`;
+}
+// PDF de preguntas: el bloque actual o todos los bloques disponibles, con o sin respuestas
+function preguntasPDF(alcance) {
+  const prof = S.user.profe, ok = prof ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] : validados(S.user.key);
+  const niv = prof ? (S.vistaBanco || 0) : nivelDe(S.user.key);
+  const bloques = alcance === 'todos' ? ok : [S.bloquePreg];
+  const item = q => `<li>${esc(q.enunciado)}${q.opciones ? `<div class="op">${q.opciones.map((o, j) => 'abc'[j] + ') ' + esc(o)).join('&nbsp;&nbsp;&nbsp;')}</div>` : ''}<div class="hueco"></div><div class="sol"><b>Respuesta:</b> ${esc(q.respuesta)}${q.explicacion ? `<div class="small">${esc(q.explicacion)}</div>` : ''}${(q.ideas || []).length ? `<div class="small"><b>Ideas mínimas:</b> ${q.ideas.map(esc).join(' · ')}${q.pagina ? ' · Pág. ' + esc(q.pagina) : ''}</div>` : ''}</div></li>`;
+  const cuerpo = bloques.map(b => { let qs = bancoNivel(niv).filter(q => q.bloque === b); if (niv === 0) qs = qs.concat(extraDe([b]));
+    return qs.length ? `<section><h2>Bloque ${b}. ${esc(BLOQUES[b - 1].t)} <span class="small">· Págs. ${esc(BLOQUES[b - 1].pg)}</span></h2><ol>${qs.map(item).join('')}</ol></section>` : ''; }).join('');
+  const titulo = alcance === 'todos' ? 'Preguntas para estudiar · Tema 6' : `Preguntas · Bloque ${S.bloquePreg}`;
+  const w = window.open('', '_blank'); if (!w) return toast('Permite las ventanas emergentes para generar el PDF.');
+  w.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>${esc(titulo)}</title><style>${CSS_ACTA}
+  h2{font-size:15px;color:#1D4E89;margin:16px 0 6px;border-bottom:2px solid #1D4E89;padding-bottom:3px}ol{padding-left:22px}li{margin-bottom:10px;page-break-inside:avoid}
+  .op{margin-top:3px}.sol{display:none;background:#F0FDF4;border-left:3px solid #2E7D4F;padding:4px 8px;margin-top:4px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.hueco{border-bottom:1px dotted #999;height:34px}
+  body.resp .sol{display:block}body.resp .hueco{display:none}body.sinhueco .hueco{display:none}label{margin-left:12px;font-size:14px}</style></head><body>
+  <div class="bar"><button onclick="print()">📄 Guardar en PDF / Imprimir</button><label><input type="checkbox" onchange="document.body.classList.toggle('resp',this.checked)"> Con respuestas</label><label><input type="checkbox" onchange="document.body.classList.toggle('sinhueco',this.checked)"> Sin espacio para responder</label>
+  <div class="small" style="margin-top:4px">En la ventana de impresión elige «Guardar como PDF» como destino.</div></div>
+  <h1>Geografía e Historia · 2.º ESO · Tema 6 · Del resurgir urbano a la crisis de la Edad Media</h1>
+  <p class="small">Preguntas para estudiar${prof ? ' · Banco ' + ['ordinario', 'PRA', 'ACS'][niv] : ' · ' + esc(S.user.nombre || '')} · Salesianos Triana</p>${cuerpo}</body></html>`);
+  w.document.close();
 }
 function nuevaTanda() { const niv = S.user.profe ? (S.vistaBanco || 0) : nivelDe(S.user.key); let p = bancoNivel(niv).filter(q => q.bloque === S.bloquePreg); if (niv === 0) p = p.concat(extraDe([S.bloquePreg])); S.tanda = barajar(p.map(q => q.id), Math.random()).slice(0, 5); S.verResp = {}; render(); }
 
