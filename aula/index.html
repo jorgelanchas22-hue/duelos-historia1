@@ -35,6 +35,7 @@ table{width:100%;border-collapse:collapse;font-size:.88rem}th,td{padding:7px 6px
 select,input,textarea{padding:9px;border:2px solid #D1D5DB;border-radius:9px;font-size:.95rem;font-family:inherit}
 .score{display:flex;justify-content:center;align-items:center;gap:18px;font-size:1.1rem;font-weight:700;margin:6px 0 12px}
 .score b{font-size:2.6rem;color:#1D4E89}
+.crono{font-size:1.6rem;font-weight:800;text-align:center;padding:10px;border-radius:12px;background:#ECFDF5;color:#065F46;margin:10px 0}.crono.poco{background:#FEF2F2;color:#B91C1C}
 .enun{font-size:1.45rem;line-height:1.35;font-weight:700;padding:18px;background:#EEF2FF;border-radius:12px;margin:10px 0}
 .sol{background:#ECFDF5;border:2px solid #6EE7B7;border-radius:12px;padding:14px;margin:10px 0}
 .qitem{padding:10px;border:2px solid #E5E7EB;border-radius:10px;margin-bottom:8px;cursor:pointer;background:#fff;width:100%;text-align:left;font-size:.95rem}
@@ -159,7 +160,7 @@ function reglamentoHTML() {
 <h3>Cada pregunta</h3>
 <ol>
 <li>Quien pregunta elige una de las preguntas que le ofrece la app y <b>lee solo el enunciado</b> en voz alta.</li>
-<li>El compañero responde de memoria, sin materiales, y pulsa «Ya he respondido» o «No lo sé». Mientras dura el duelo, Materiales y Preguntas se cierran.</li>
+<li>El compañero responde de memoria, sin materiales, y pulsa «Ya he respondido» o «No lo sé». En su pantalla verá un <b>temporizador</b>: si se acaba el tiempo, cuenta como «No lo sé». Mientras dura el duelo, Materiales y Preguntas se cierran.</li>
 <li>Quien pregunta <b>responde también en voz alta y de memoria, sin mirar papeles ni el Chromebook</b> (solo cuenta si el compañero falla) y pulsa «Mostrar solución».</li>
 <li>Leéis juntos la solución y las <b>ideas mínimas</b>. No hace falta decirlo igual: vale si están las ideas.</li>
 <li>Cada uno marca qué ha pasado. Si coincidís, el punto se suma en las dos pantallas.</li>
@@ -1492,6 +1493,20 @@ const faltaBloques = k => validados(k).length >= minBloques() ? [] : TODOS.filte
 const cuantosFaltan = k => Math.max(0, minBloques() - validados(k).length);
 const nivelDe = (k, c = S.clase) => Number(((S.alumnos[c] || {})[k] || {}).n) || 0; // 0 ordinario · 1 PRA · 2 ACS (solo profesor)
 const ACTIVOS_JUEGO = ['ppt', 'jugando'];
+// Tiempo para responder según el nivel de quien responde (solo lo ve quien responde)
+const TIEMPO_RESP = { 0: 20, 1: 35, 2: 45 };
+const tiempoDe = k => TIEMPO_RESP[nivelDe(k)] || TIEMPO_RESP[0];
+const CRONO = {}; // inicio local de cada pregunta: clave duelo_ronda_pregunta
+const cronoKey = d => `${d.id}_${d.ronda.n}_${d.ronda.qid}`;
+function tickCrono() {
+  const el = document.getElementById('cronoResp'); if (!el) return;
+  const k = el.dataset.k, c = CRONO[k]; if (!c) return;
+  const quedan = Math.max(0, Math.ceil(c.lim - (Date.now() - c.t0) / 1000));
+  el.innerHTML = `⏱️ <b>${quedan}</b> s para responder`;
+  el.classList.toggle('poco', quedan <= 5);
+  if (quedan === 0 && !c.agotado) { c.agotado = true; respondio({ id: el.dataset.id }, 'no'); }
+}
+setInterval(tickCrono, 250);
 function preguntadasA(k) { const s = new Set(); vals(S.duelos).forEach(d => vals(d.hist).forEach(h => { const resp = h.preguntador === d.a ? d.b : d.a; if (resp === k) s.add(h.qid); })); return s; }
 // Preguntas del alumnado aprobadas por el profesor (se guardan por clase en extra/)
 function registrarExtra() { Object.entries(S.extra || {}).forEach(([id, q]) => { QMAP[id] = { id, bloque: Number(q.bloque), enunciado: q.enunciado, respuesta: q.respuesta, ideas: Array.isArray(q.ideas) && q.ideas.length ? q.ideas : [q.respuesta], pagina: q.pagina || '', autor: q.autor, deClase: true }; }); }
@@ -1569,7 +1584,7 @@ async function elegirInicio(d, quien) {
     if (!c || c.estado !== 'ppt') return undefined;
     c.ppt = c.ppt || {}; c.ppt[me] = quien;
     if (c.ppt[c.a] && c.ppt[c.b]) {
-      if (c.ppt[c.a] === c.ppt[c.b]) { c.estado = 'jugando'; c.preguntador = c.ppt[c.a]; c.empieza = c.ppt[c.a]; c.inicio = Date.now(); c.marcador = { [c.a]: 0, [c.b]: 0 }; c.ronda = { n: 1, fase: 'elegir', intento: 1 }; delete c.ppt; }
+      if (c.ppt[c.a] === c.ppt[c.b]) { let ini = c.ppt[c.a]; const na = nivelDe(c.a), nb = nivelDe(c.b); if (!na && nb) ini = c.a; else if (na && !nb) ini = c.b; c.estado = 'jugando'; c.preguntador = ini; c.empieza = ini; c.inicio = Date.now(); c.marcador = { [c.a]: 0, [c.b]: 0 }; c.ronda = { n: 1, fase: 'elegir', intento: 1 }; delete c.ppt; }
       else { c.pptError = true; delete c.ppt; }
     } else c.pptError = false;
     return c;
@@ -2718,7 +2733,12 @@ function vistaDuelo() {
     if (!soyPreg && preguntaPendiente && ron.leida) cuerpo += pistaDe(q);
     if (ron.fase === 'responder') {
       if (!soyPreg && !ron.leida && !ron.respondio) cuerpo += '<p>Escucha la pregunta. Cuando tu compañero la marque como leída, podrás indicar si has respondido.</p>';
-      else if (!soyPreg) cuerpo += ron.respondio ? `<p class="ok">Has dicho: ${ron.respondio === 'si' ? 'ya he respondido' : 'no lo sé'}. Ahora ${esc(preg)} dice su respuesta.</p>` : `<p>Responde <b>en voz alta</b>, de memoria. Después pulsa:</p><div class="grid2"><button class="btn big" onclick='respondio(${JSON.stringify({ id: d.id })},"si")'>Ya he respondido</button><button class="btn big sec" onclick='respondio(${JSON.stringify({ id: d.id })},"no")'>No lo sé</button></div>`;
+      else if (!soyPreg) {
+        const ck = cronoKey(d);
+        if (!ron.respondio && !CRONO[ck]) CRONO[ck] = { t0: Date.now(), lim: tiempoDe(me) };
+        const agotado = CRONO[ck] && CRONO[ck].agotado;
+        cuerpo += ron.respondio ? `<p class="ok">${agotado && ron.respondio === 'no' ? '⏱️ Se ha acabado el tiempo.' : 'Has dicho: ' + (ron.respondio === 'si' ? 'ya he respondido' : 'no lo sé') + '.'} Ahora ${esc(preg)} dice su respuesta.</p>` : `<div id="cronoResp" class="crono" data-k="${esc(ck)}" data-id="${esc(d.id)}">⏱️ <b>${Math.max(0, Math.ceil(CRONO[ck].lim - (Date.now() - CRONO[ck].t0) / 1000))}</b> s para responder</div><p>Responde <b>en voz alta</b>, de memoria. Después pulsa:</p><div class="grid2"><button class="btn big" onclick='respondio(${JSON.stringify({ id: d.id })},"si")'>Ya he respondido</button><button class="btn big sec" onclick='respondio(${JSON.stringify({ id: d.id })},"no")'>No lo sé</button></div>`;
+      }
       else if (preguntaPendiente && !ron.leida) cuerpo += `<p>Lee la pregunta en voz alta. Después oculta el enunciado.</p>
         <button class="btn big" onclick='marcarPreguntaLeida(${JSON.stringify({ id: d.id })},${ron.n},${JSON.stringify(ron.qid)})'>Ya he leído la pregunta</button>`;
       else cuerpo += !ron.respondio ? `<p>⏳ Esperando a que ${esc(R)} responda…</p>` : `<div class="aviso">${esc(R)} ${ron.respondio === 'si' ? 'ya ha respondido' : 'no lo sabe'}. <b>Aparta la mirada de la pantalla. Responde tú en voz alta, de memoria, sin mirar papeles ni el Chromebook. Si tu compañero no responde o falla, tu respuesta decide el punto. Solo después pulsa «Mostrar solución».</b></div><button class="btn big blue" onclick='revelar(${JSON.stringify({ id: d.id })})'>👁️ Mostrar solución</button>`;
