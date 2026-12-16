@@ -2421,7 +2421,7 @@ function infoGeneral() {
 function infoBloque(x) {
   const col = x.n <= 6 ? '#2E7D4F' : '#A33A2A', cls = x.n <= 6 ? 'g' : 'r';
   const rel = x.rel[0] === 'chain' ? cadena(x.rel[2], cls) : `<table><tr><th></th>${x.rel[2].map(h => `<th>${esc(h)}</th>`).join('')}</tr>${x.rel[3].map(r => `<tr>${r.map((c, i) => `<td>${i ? esc(c) : '<b>' + esc(c) + '</b>'}</td>`).join('')}</tr>`).join('')}</table>`;
-  return `<div class="card"><div class="small" style="color:${col};font-weight:700">BLOQUE ${x.n} · APARTADO ${x.ap} DEL LIBRO · PÁGS. ${x.pg}</div><h2 style="font-size:1.5rem">${esc(x.t)}</h2>
+  return `<div class="card"><div class="small" style="color:${col};font-weight:700">BLOQUE ${x.n} · APARTADO ${x.ap} DEL LIBRO · PÁGS. ${x.pg}</div>${x.n === 7 ? `<div class="aviso" style="background:#fff5cc;color:#382b08;border:2px solid #e8ad23;border-radius:12px;padding:12px;margin:8px 0;font-weight:700">📖 Recordatorio: el bloque 7 de la app es el <u>apartado 11 del libro</u> (pág. 190). Los apartados 7 a 10 del libro no entran aquí: los bloques siguen 8 = apartado 12, 9 = apartado 13 y 10 = apartado 14.</div>` : ''}<h2 style="font-size:1.5rem">${esc(x.t)}</h2>
   <div style="background:${col};color:#fff;border-radius:12px;padding:14px;font-size:1.2rem;font-weight:700;margin:8px 0">${esc(x.q)}</div>
   <div class="grid2"><div class="band ${cls}" style="color:#1C2430"><h3 style="color:${col};margin-top:0">Ideas esenciales</h3><ul class="doc" style="padding-left:20px">${x.ideas.map(i => `<li>${esc(i)}</li>`).join('')}</ul></div>
   <div><div class="band ${cls}"><h3 style="margin-top:0">Conceptos clave</h3>${x.con.map(c => `<span class="chip" style="border-color:${col};color:#1C2430">${esc(c)}</span>`).join('')}<p class="small">Defínelos con tus palabras.</p></div>
@@ -2434,7 +2434,7 @@ function vistaApuntes() {
   const k = S.user.key, notas = S.notas[k] || {};
   const seleccionado = BLOQUES.find(x => x.n === S.bloqueApunte);
   const filas = (seleccionado ? [seleccionado] : BLOQUES).map(x => { const a = (S.apuntes[k] || {})[x.n] || {}; const e = a.estado || 'pendiente';
-    return `<tr><td><b>${x.n}</b>. ${esc(x.t)}<div class="small">Págs. ${x.pg}</div></td><td>${pill(e)}${a.solicitado && e !== 'validado' ? ' <span class="pill p-sol">Revisión pedida</span>' : ''}${notas[x.n] && e === 'revision' ? `<div class="small" style="margin-top:4px;white-space:pre-line">✏️ ${esc(notas[x.n])}</div>` : ''}</td>
+    return `<tr><td><b>${x.n}</b>. ${esc(x.t)}<div class="small">Apartado ${x.ap} del libro · Págs. ${x.pg}</div></td><td>${pill(e)}${a.solicitado && e !== 'validado' ? ' <span class="pill p-sol">Revisión pedida</span>' : ''}${notas[x.n] && e === 'revision' ? `<div class="small" style="margin-top:4px;white-space:pre-line">✏️ ${esc(notas[x.n])}</div>` : ''}</td>
     <td>${e === 'validado' ? `<button class="btn sm" onclick="S.bloquePreg=${x.n};ir('preguntas')">Ver preguntas</button>` : `${formFotos(x.n, a.solicitado)}`}</td></tr>`; }).join('');
   return `<div class="card"><h2>📝 Mis apuntes</h2>${seleccionado ? `<button class="btn sec sm" onclick="S.bloqueApunte=null;render()">Ver todos los bloques</button>` : ''}<p class="small" style="margin-bottom:8px">Los apuntes se hacen en el cuaderno. Cuando termines un bloque, envía de una a tres fotos legibles. Las preguntas aparecen cuando el profesor valida la entrega.</p>${recordatorioEvaluacion('apuntes')}<table><tr><th>Bloque</th><th>Estado</th><th></th></tr>${filas}</table></div>`;
 }
