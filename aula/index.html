@@ -2242,6 +2242,11 @@ function actualizarDiaPanel(){
 }
 document.addEventListener('visibilitychange',actualizarDiaPanel);
 setInterval(actualizarDiaPanel,60000);
+const AVISOS_ALUMNADO = [
+  ['17 dic', '⚔️ <b>Duelos:</b> para retar o ser retado tienes que tener validados <b>los 10 bloques</b>. Los duelos que se empezaron sin tenerlos se han anulado. Termina y entrega tus apuntes.'],
+  ['17 dic', '🖼️ <b>Arte gótico:</b> en la pestaña <b>Arte gótico</b> tienes el nuevo apartado <b>«Monta tu cartulina»</b>. Elige una foto de cada obra y la app pone el título, debajo la foto y debajo tu texto. Descarga la imagen y súbela al Padlet. El audio lo añades en el Padlet.']
+];
+const avisosHTML = () => `<div class="aviso" style="text-align:left"><b>📢 Avisos del profesor</b><ul style="margin:6px 0 0;padding-left:20px">${AVISOS_ALUMNADO.map(([f, t]) => `<li style="margin:4px 0"><span class="small">${f}</span> · ${t}</li>`).join('')}</ul></div>`;
 function vistaNoticias(resumen=false) {
   const fechas = {"2ºA":[10,15,16,17,22,23],"2ºB":[10,15,16,17,22,23],"2ºC":[11,14,16,18,21,23]};
   const sesiones = [
@@ -2293,10 +2298,10 @@ function vistaNoticias(resumen=false) {
     return sesion+'<p style="margin:8px 0"><b>Apuntes validados por bloque</b> · '+al.length+' alumnos<br>'+bloques.filter(b=>b<=6||total(b,'validado')).map(b=>'<span style="display:inline-block;margin-right:12px">B'+b+' <b>'+total(b,'validado')+'/'+al.length+'</b></span>').join('')+'</p>'+
       (rev.length?'Revisad las casillas amarillas del '+rev.join(' y del ')+'.':'Comprobad en Mis apuntes qué bloques os quedan por validar.');
   }
-  if(resumen===true) return `<aside class="card" style="background:#fff5cc;color:#382b08;border:2px solid #e8ad23"><h2 style="color:inherit">📰 Noticias · ${esc(S.clase)}</h2>${noticia(S.clase)}${semana(S.clase)} <button class="btn sm" onclick="ir('noticias')">Ver calendario y noticias</button></aside>`;
+  if(resumen===true) return `<aside class="card" style="background:#fff5cc;color:#382b08;border:2px solid #e8ad23"><h2 style="color:inherit">📰 Noticias · ${esc(S.clase)}</h2>${avisosHTML()}${noticia(S.clase)}${semana(S.clase)} <button class="btn sm" onclick="ir('noticias')">Ver calendario y noticias</button></aside>`;
   const cursos = S.user.profe ? [S.clase,...CLASES.filter(c=>c!==S.clase)] : [S.clase];
   return `<article class="card doc">
-    <h2>Calendario del Tema 6 · Apuntes, gótico y duelos</h2>
+    <h2>Calendario del Tema 6 · Apuntes, gótico y duelos</h2>${avisosHTML()}
     ${cursos.map(curso => `
       <section class="card">
         <h3>2.º ${esc(curso.slice(-1))}</h3>
@@ -2373,7 +2378,7 @@ function tarjetaBloqueHoy() {
 function vistaInicio() {
   const k = S.user.key, d = dueloActivoDe(k), fila = clasificacion(S.clase).find(x => x.key === k) || {};
   const falt = faltaBloques(k);
-  return `<aside class="card" style="background:#fff5cc;color:#382b08;border:2px solid #e8ad23;text-align:center"><h2 style="color:inherit">📰 Consulta las noticias cada día de clase</h2><p>Antes de empezar, revisa los avisos de tu grupo, las entregas de apuntes y las próximas actividades.</p><button class="btn" onclick="ir('noticias')">Ver noticias de mi grupo</button></aside>
+  return `${avisosHTML()}<aside class="card" style="background:#fff5cc;color:#382b08;border:2px solid #e8ad23;text-align:center"><h2 style="color:inherit">📰 Consulta las noticias cada día de clase</h2><p>Antes de empezar, revisa los avisos de tu grupo, las entregas de apuntes y las próximas actividades.</p><button class="btn" onclick="ir('noticias')">Ver noticias de mi grupo</button></aside>
   ${nivelDe(k) ? `<div class="card"><h2>Tu repaso de Historia</h2><p>Tienes ${nivelDe(k)===1?"5 preguntas cortas":"3 preguntas con dos opciones"} por bloque validado. Practica en Preguntas y Entrenar. Si te atascas al responder, pulsa «Necesito una pista».</p></div>` : ""}${fila.prueba ? `<div class="aviso">📌 Has faltado a ${fila.faltas} jornadas: harás la <b>prueba alternativa</b>. Habla con el profesor.</div>` : ''}
   ${d ? `<div class="aviso">⚔️ Tienes un duelo en marcha con <b>${esc(corto(nombreDe(d.a === k ? d.b : d.a)))}</b>. <button class="btn sm" onclick="ir('duelo')">Ir al duelo</button></div>` : ''}
   ${d ? '' : tarjetaBloqueHoy()}
