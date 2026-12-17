@@ -153,7 +153,7 @@ function reglamentoHTML() {
 <p>Duelo oral entre dos compañeros, de memoria, sin árbitro. La app muestra los turnos, las preguntas y el marcador, pero <b>no corrige</b>: sois vosotros quienes comprobáis la respuesta con el solucionario.</p>
 <h3>Antes de empezar</h3>
 <ol>
-<li>Para jugar necesitas tener validados <b>al menos ${m} bloques</b>. Te preguntarán solo de los bloques que tengas validados: cuantos más valides, más preguntas pueden caerte… y mejor preparado llegas.</li>
+<li>Para jugar necesitas tener validados <b>los ${m} bloques</b> del tema. Hasta que no los tengas todos, nadie puede retarte ni puedes retar a nadie.</li>
 <li>${libre ? 'Uno reta al otro desde <b>Liga</b>; el otro acepta en su Chromebook.' : 'El profesor forma las <b>parejas de cada ronda</b>. Cuando te toque, el duelo te aparecerá directamente en <b>Duelo</b>.'}</li>
 <li>Jugáis <b>piedra, papel o tijeras</b> en persona. Los dos marcáis en la app quién empieza preguntando.</li>
 </ol>
@@ -1487,7 +1487,7 @@ const estadoApunte = (k, b) => ((S.apuntes[k] || {})[b] || {}).estado || 'pendie
 const validados = k => [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter(b => estadoApunte(k, b) === 'validado');
 const jornadaActiva = () => String(S.config.jornadaActiva || 1);
 const bloquesEnJuego = () => TODOS;
-const minBloques = () => S.config.minBloques || 5;
+const minBloques = () => 10; // regla fija: hay que tener validados los 10 bloques para jugar
 // Devuelve los bloques sin validar solo si aún no llega al mínimo para jugar
 const faltaBloques = k => validados(k).length >= minBloques() ? [] : TODOS.filter(b => estadoApunte(k, b) !== 'validado');
 const cuantosFaltan = k => Math.max(0, minBloques() - validados(k).length);
@@ -1573,7 +1573,10 @@ async function retar(rivalKey) {
   if (!r.committed) toast('Ese enfrentamiento ya existe.'); else { S.vista = 'duelo'; render(); }
 }
 const dref = d => `duelos/${S.clase}/${d.id}`;
-async function aceptar(d) { await store.tx(dref(d), c => c && c.estado === 'invitado' ? { ...c, estado: 'ppt' } : undefined); }
+async function aceptar(d) {
+  const x = S.duelos[d.id];
+  if (x && (faltaBloques(x.a).length || faltaBloques(x.b).length)) return toast('No se puede jugar hasta tener validados los 10 bloques.');
+  await store.tx(dref(d), c => c && c.estado === 'invitado' ? { ...c, estado: 'ppt' } : undefined); }
 async function cancelar(d) {
   if (!confirm('¿Cancelar este duelo? Volverá a quedar pendiente.')) return;
   await store.tx(dref(d), c => c && ['invitado', 'ppt'].includes(c.estado) ? null : undefined);
@@ -2307,7 +2310,7 @@ function vistaInicio() {
   ${d ? '' : tarjetaBloqueHoy()}
   <div class="grid2">
   <div class="card"><h2>📝 Mis apuntes</h2><p>Validados: <b>${validados(k).length} de 10</b></p>
-    <p class="small">Para jugar necesitas al menos ${minBloques()} bloques validados. Te preguntarán de los que tengas validados.</p>
+    <p class="small">Para jugar necesitas tener validados los ${minBloques()} bloques. Hasta entonces no puedes retar ni ser retado.</p>
     ${falt.length ? `<p style="margin-top:6px">Te faltan <b>${cuantosFaltan(k)}</b> bloques por validar para poder jugar.</p>` : `<p style="margin-top:6px">✅ Ya puedes jugar los duelos.</p>`}</div>
   <div class="card"><h2>🏆 Mi liga</h2><p>Duelos jugados: <b>${(fila.jugados || []).length}</b></p>
     <p>Victorias ${fila.V || 0} · Derrotas ${fila.D || 0} · <b>${fila.pts || 0} puntos de liga</b></p></div>
@@ -3025,18 +3028,31 @@ async function lanzarParejas() {
   try { await guardarConfig({ ['parejas/' + S.clase]: cfg.parejas[S.clase] }); } catch (e) { console.error(e); }
   S.parejasPrev = null; toast(`⚔️ ${ok} duelos lanzados${fallo ? ' · ' + fallo + ' no se pudieron crear' : ''}`); render();
 }
+function duelosSinBloques() {
+  if (!S.resumenApuntes || !S.resumenApuntes[S.clase]) return null; // apuntes aún sin cargar
+  return Object.entries(S.duelos).map(([id, d]) => ({ id, ...d })).filter(d => d.estado !== 'cancelado' && (faltaBloques(d.a).length || faltaBloques(d.b).length));
+}
+async function quitarDuelosSinBloques() {
+  const ds = duelosSinBloques();
+  if (!ds || !ds.length) return toast('No hay duelos que quitar.');
+  if (!confirm(`¿Quitar ${ds.length} duelo(s) de ${S.clase} en los que algún alumno no tiene validados los 10 bloques? Se borran y la pareja vuelve a quedar pendiente.`)) return;
+  await store.update(Object.fromEntries(ds.map(d => [`duelos/${S.clase}/${d.id}`, null])));
+  toast(`🧹 ${ds.length} duelo(s) quitados`);
+}
 async function setRetoLibre(v) { await guardarConfig({ retoLibre: v }); }
 function vistaParejas() {
   const el = elegiblesParejas(), all = alumnosDe(S.clase), act = vals(S.duelos).filter(d => ACTIVOS.includes(d.estado) && !dueloConBaja(d));
   const j = jornadaActiva(), hayLista = Object.keys(S.asistencia[j] || {}).length > 0;
   const pr = S.parejasPrev, ult = (S.config.parejas || {})[S.clase];
   const fueraBloques = all.filter(a => faltaBloques(a.key).length).map(a => corto(a.nombre));
-  return `<div class="card"><h2>⚔️ Parejas de la ronda · ${S.clase}</h2>
+  const sinB = duelosSinBloques() || [];
+  const estN = { invitado: 'Invitación', ppt: 'Piedra, papel o tijeras', jugando: 'Jugando', finalizado: 'Confirmando', revision: 'Revisión', confirmado: 'Terminado' };
+  return `${sinB.length ? `<div class="card" style="border:2px solid #F59E0B"><h2>🧹 Duelos sin los 10 bloques · ${S.clase}</h2><p class="small">Estos alumnos han empezado un duelo sin tener validados todos los bloques:</p><table>${sinB.map(d => `<tr><td>${esc(corto(nombreDe(d.a)))} vs ${esc(corto(nombreDe(d.b)))}</td><td>${estN[d.estado] || esc(d.estado)}</td></tr>`).join('')}</table><button class="btn" style="margin-top:8px" onclick="quitarDuelosSinBloques()">Quitar estos ${sinB.length} duelo(s)</button></div>` : ''}<div class="card"><h2>⚔️ Parejas de la ronda · ${S.clase}</h2>
   <p class="small" style="margin-bottom:8px">La app empareja a quien está disponible (${hayLista ? 'presente en la jornada ' + j : 'toda la clase: aún no has pasado lista en la jornada ' + j}, sin duelo en marcha y con ${minBloques()} bloques validados) y nunca repite un enfrentamiento. Los duelos se crean directamente: a cada alumno le aparece en su Chromebook.</p>
   <div class="row" style="margin-bottom:10px"><label class="small">Criterio <select onchange="S.modoPareja=this.value">
     <option value="nivel" ${S.modoPareja === 'nivel' ? 'selected' : ''}>Rival con puntos parecidos</option><option value="azar" ${S.modoPareja === 'azar' ? 'selected' : ''}>Al azar</option></select></label>
     <button class="btn" onclick="formarParejas()" ${el.length < 2 ? 'disabled' : ''}>🎲 Formar parejas (${el.length} disponibles)</button></div>
-  ${fueraBloques.length ? `<p class="small">Aún sin el mínimo de bloques: ${fueraBloques.map(esc).join(', ')}.</p>` : ''}
+  ${fueraBloques.length ? `<p class="small">Aún sin los 10 bloques validados: ${fueraBloques.map(esc).join(', ')}.</p>` : ''}
   ${pr ? `<div class="aviso"><b>Propuesta:</b><ol style="padding-left:20px;margin:6px 0">${pr.pares.map(([a, b]) => `<li>${esc(corto(nombreDe(a)))} <b>vs</b> ${esc(corto(nombreDe(b)))}</li>`).join('')}</ol>
     ${pr.sobran.length ? `<p class="small">Sin pareja ahora (entra en la siguiente ronda o cuando alguien termine): ${pr.sobran.map(k => esc(corto(nombreDe(k)))).join(', ')}</p>` : ''}
     <div class="row" style="margin-top:8px"><button class="btn" onclick="lanzarParejas()">✅ Lanzar estos duelos</button><button class="btn sec" onclick="formarParejas()">🔄 Otra propuesta</button><button class="btn sec" onclick="S.parejasPrev=null;render()">Cancelar</button></div></div>` : ''}
@@ -3109,7 +3125,7 @@ function vistaAjustes() {
   const med = alumnosDe(S.clase), nMed = med.filter(a => nivelDe(a.key)).length;
   return `<div class="card"><h2>🗓️ Jornadas y reglas</h2><p class="small" style="margin-bottom:8px">A cada alumno le preguntan solo de los bloques que tiene validados. La jornada activa sirve para la asistencia y para formar parejas.</p><table>${jHtml}</table>
   <button class="btn sec sm" style="margin-top:8px" onclick="nuevaJornada()">➕ Añadir jornada</button>
-  <div class="row" style="margin-top:12px"><label class="small">Bloques validados para poder jugar <select onchange="setCfg('minBloques',Number(this.value))">${TODOS.map(n => `<option ${n === minBloques() ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+  <div class="row" style="margin-top:12px"><p class="small" style="flex-basis:100%">Para jugar hay que tener validados los ${minBloques()} bloques.</p>
   <label class="small">Duelos objetivo por alumno (participación) <select onchange="setCfg('objetivoDuelos',Number(this.value))">${[3, 4, 5, 6, 8, 10, 12].map(n => `<option ${n === S.config.objetivoDuelos ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div></div>
   <details class="card"><summary>Altas y bajas · ${esc(S.clase)}</summary>
     <p class="small">La baja retira al alumno de la lista activa y conserva sus datos. Selecciona una ficha de baja para reincorporarla.</p>
