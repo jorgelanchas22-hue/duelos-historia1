@@ -28,6 +28,7 @@ h2{font-size:1.15rem;margin-bottom:10px}h3{font-size:1rem;margin:12px 0 6px}
 .pill{display:inline-block;padding:3px 10px;border-radius:12px;font-size:.78rem;font-weight:700}
 .p-pend{background:#E5E7EB;color:#374151}.p-rev{background:#FEF3C7;color:#92400E}.p-val{background:#DCFCE7;color:#166534}.p-sol{background:#DBEAFE;color:#1E40AF}
 .aviso{background:#FEF9C3;border:2px solid #FACC15;border-radius:12px;padding:12px;margin-bottom:12px;font-size:.92rem}
+.memoria{background:#FFF7ED;border:4px solid #EA580C;border-radius:16px;padding:16px;margin:10px 0 14px;text-align:center;animation:latido 1.2s ease-in-out 3}.memoria .tit{font-size:1.5rem;font-weight:800;color:#C2410C;margin-bottom:6px}.memoria p{font-size:1.05rem;margin:6px 0}@keyframes latido{50%{transform:scale(1.03)}}
 .err{background:#FEE2E2;border:2px solid #FCA5A5;border-radius:12px;padding:12px;margin-bottom:12px}
 .ok{background:#DCFCE7;border:2px solid #86EFAC;border-radius:12px;padding:12px;margin-bottom:12px}
 table{width:100%;border-collapse:collapse;font-size:.88rem}th,td{padding:7px 6px;border-bottom:1px solid #E5E7EB;text-align:left;vertical-align:top}th{background:#F9FAFB}
@@ -2814,11 +2815,11 @@ function vistaDuelo() {
         const ck = cronoKey(d);
         if (!ron.respondio && !CRONO[ck]) CRONO[ck] = { t0: Date.now(), lim: tiempoDe(me) };
         const agotado = CRONO[ck] && CRONO[ck].agotado;
-        cuerpo += ron.respondio ? `<p class="ok">${agotado && ron.respondio === 'no' ? '⏱️ Se ha acabado el tiempo.' : 'Has dicho: ' + (ron.respondio === 'si' ? 'ya he respondido' : 'no lo sé') + '.'} Ahora ${esc(preg)} dice su respuesta.</p>` : `<div id="cronoResp" class="crono" data-k="${esc(ck)}" data-id="${esc(d.id)}">⏱️ <b>${Math.max(0, Math.ceil(CRONO[ck].lim - (Date.now() - CRONO[ck].t0) / 1000))}</b> s para responder</div><p>Responde <b>en voz alta</b>, de memoria. Después pulsa:</p><div class="grid2"><button class="btn big" onclick='respondio(${JSON.stringify({ id: d.id })},"si")'>Ya he respondido</button><button class="btn big sec" onclick='respondio(${JSON.stringify({ id: d.id })},"no")'>No lo sé</button></div>`;
+        cuerpo += ron.respondio ? `<p class="ok">${agotado && ron.respondio === 'no' ? '⏱️ Se ha acabado el tiempo.' : 'Has dicho: ' + (ron.respondio === 'si' ? 'ya he respondido' : 'no lo sé') + '.'} Ahora ${esc(preg)} dice su respuesta.</p><div class="memoria"><div class="tit">👀 Vigila a ${esc(preg)}</div><p>Tiene que responder <b>de memoria, sin mirar la respuesta, los papeles ni el Chromebook</b>.</p></div>` : `<div id="cronoResp" class="crono" data-k="${esc(ck)}" data-id="${esc(d.id)}">⏱️ <b>${Math.max(0, Math.ceil(CRONO[ck].lim - (Date.now() - CRONO[ck].t0) / 1000))}</b> s para responder</div><p>Responde <b>en voz alta</b>, de memoria. Después pulsa:</p><div class="grid2"><button class="btn big" onclick='respondio(${JSON.stringify({ id: d.id })},"si")'>Ya he respondido</button><button class="btn big sec" onclick='respondio(${JSON.stringify({ id: d.id })},"no")'>No lo sé</button></div>`;
       }
       else if (preguntaPendiente && !ron.leida) cuerpo += `<p>Lee la pregunta en voz alta. Después oculta el enunciado.</p>
         <button class="btn big" onclick='marcarPreguntaLeida(${JSON.stringify({ id: d.id })},${ron.n},${JSON.stringify(ron.qid)})'>Ya he leído la pregunta</button>`;
-      else cuerpo += !ron.respondio ? `<p>⏳ Esperando a que ${esc(R)} responda…</p>` : `<div class="aviso">${esc(R)} ${ron.respondio === 'si' ? 'ya ha respondido' : 'no lo sabe'}. <b>Aparta la mirada de la pantalla. Responde tú en voz alta, de memoria, sin mirar papeles ni el Chromebook. Si tu compañero no responde o falla, tu respuesta decide el punto. Solo después pulsa «Mostrar solución».</b></div><button class="btn big blue" onclick='revelar(${JSON.stringify({ id: d.id })})'>👁️ Mostrar solución</button>`;
+      else cuerpo += !ron.respondio ? `<p>⏳ Esperando a que ${esc(R)} responda…</p>` : (ron.respondio === 'no' ? `<div class="memoria"><div class="tit">🎤 ¡Te toca responder a ti!</div><p>${esc(R)} no lo sabe.</p><p><b>Aparta la mirada de la pantalla y responde en voz alta, de memoria, SIN mirar la respuesta, los papeles ni el Chromebook.</b></p><p>Si aciertas, el punto es tuyo.</p></div>` : `<div class="memoria"><div class="tit">🎤 Ahora responde tú</div><p>${esc(R)} ya ha respondido.</p><p><b>Aparta la mirada de la pantalla y di tu respuesta en voz alta, de memoria, SIN mirar la respuesta, los papeles ni el Chromebook.</b></p><p>Si tu compañero ha fallado, tu respuesta decide el punto.</p></div>`) + `<p class="small">Solo cuando hayas respondido, pulsa «Mostrar solución».</p><button class="btn big blue" onclick='revelar(${JSON.stringify({ id: d.id })})'>👁️ Mostrar solución</button>`;
     } else {
       const voto = ((ron.votos || {})[me]);
       cuerpo += `<div class="sol"><b>Respuesta:</b> ${esc(q.respuesta)}${q.explicacion ? `<div class="small">Explicación para repasar: ${esc(q.explicacion)}</div>` : ""}${ampliarSolucion(q)}<div style="margin-top:6px"><b>Ideas mínimas:</b> ${q.ideas.map(esc).join(' · ')}</div><div class="small">${q.pagina ? 'Libro, pág. ' + esc(q.pagina) + '. ' : ''}Vale cualquier respuesta con estas ideas.</div></div>
@@ -3141,7 +3142,7 @@ function faseEnDirecto(d) {
   if (d.estado === 'finalizado') return 'Confirmando resultado';
   if (d.estado === 'confirmado') return 'Resultado confirmado';
   if (d.estado === 'revision') return 'Pendiente de revisión';
-  const fase = { elegir: 'Eligiendo pregunta', responder: d.ronda?.respondio ? 'Respuesta dada' : d.ronda?.leida ? 'Respondiendo' : 'Leyendo la pregunta', revelado: 'Valorando la respuesta' };
+  const fase = { elegir: 'Eligiendo pregunta', responder: d.ronda?.respondio ? (d.ronda.respondio === 'no' ? '🎤 No lo sabe · responde quien pregunta, de memoria' : '🎤 Responde quien pregunta, de memoria') : d.ronda?.leida ? 'Respondiendo' : 'Leyendo la pregunta', revelado: 'Valorando la respuesta' };
   return fase[d.ronda?.fase] || 'En juego';
 }
 
