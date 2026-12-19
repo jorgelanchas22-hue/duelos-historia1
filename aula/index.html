@@ -54,6 +54,9 @@ select,input,textarea{padding:9px;border:2px solid #D1D5DB;border-radius:9px;fon
 .small{font-size:.8rem;color:#6B7280}
 .footer{text-align:center;color:#9CA3AF;font-size:.72rem;margin-top:14px}
 
+.gotico-padlet-frame{width:100%;height:clamp(480px,70vh,780px);display:block;border:1px solid #D1D5DB;border-radius:10px;background:#F4F6F8;margin-top:12px}
+.gotico-padlet-panel summary{cursor:pointer;font-weight:700;color:#2E7D4F;font-size:1.04rem}
+.gotico-padlet-actions{margin-top:8px;margin-bottom:8px}
 .gotico-poster { max-width: 760px; margin: 16px auto 0; padding: clamp(12px, 3vw, 26px); color: #241a2d; background: #faf4e8; border: 1px solid #d8c7a8; border-radius: 16px; }
 .gotico-poster .gotico-portada { background: #382346; color: #fff8ea; padding: clamp(18px, 5vw, 36px); border-radius: 12px; text-align: center; }
 .gotico-poster .gotico-portada p { margin: 0; color: #f7dfb4; }
@@ -75,6 +78,7 @@ select,input,textarea{padding:9px;border:2px solid #D1D5DB;border-radius:9px;fon
 <div id="who" class="row"></div>
 </header>
 <div id="tabs"></div>
+<div id="gotico-padlet-panel" hidden></div>
 <div id="main"><div class="card">Cargando…</div></div>
 <div class="status" id="status"></div>
 <p class="footer">Salesianos Triana · Geografía e Historia · Los datos se guardan en tiempo real</p>
@@ -1778,7 +1782,7 @@ async function guardarAlumnos() { const o = {}; Object.keys(S.preview).forEach(c
 function render() {
   if (document.querySelector('#modal .card') || document.querySelector('form[data-upload] input:focus, form[data-upload] button:disabled, form[data-keep] :focus, #gotico-puntuacion button:disabled')) return; // no repintar con una ventana abierta
   const who = document.getElementById('who');
-  if (!S.user) { who.innerHTML = ''; document.getElementById('tabs').innerHTML = ''; document.getElementById('main').innerHTML = vistaLogin(); return; }
+  if (!S.user) { sincronizarPadletGotico(); who.innerHTML = ''; document.getElementById('tabs').innerHTML = ''; document.getElementById('main').innerHTML = vistaLogin(); return; }
   who.innerHTML = `<span class="small">${esc(S.user.profe ? 'Profesor' : corto(S.user.nombre))}${S.user.clase ? ' · ' + esc(S.user.clase) : ''}</span><button class="btn sec sm" onclick="salir()">Salir</button>`;
   let tabs;
   if (S.user.profe) tabs = [['revision', '✅ Apuntes'], ['resultados', '📊 Resultados'], ['asistencia', '🗓️ Asistencia'], ['incid', '⚠️ Incidencias' + (vals(S.incidencias).filter(i => i.estado === 'abierta').length ? ' (' + vals(S.incidencias).filter(i => i.estado === 'abierta').length + ')' : '')], ['parejas', '⚔️ Parejas'], ['pantalla', '📺 Pantalla'], ['liga', '🏆 Liga'], ['noticias', '📰 Noticias'], ['materiales', '📚 Materiales'], ['gotico', 'Arte gótico'], ['preguntas', '❓ Preguntas'], ...(PROPUESTAS ? [['propuestas', '✍️ Propuestas' + (propPendientes().length ? ' (' + propPendientes().length + ')' : '')]] : []), ['ajustes', '⚙️ Alumnos y jornadas']];
@@ -1788,6 +1792,7 @@ function render() {
     else tabs = [['inicio', '🏠 Inicio'], ['noticias', '📰 Noticias'], ['materiales', '📚 Materiales'], ['gotico', 'Arte gótico'], ['apuntes', '📝 Mis apuntes'], ['preguntas', '❓ Preguntas'], ['entrenar', '🎯 Entrenar'], ...(PROPUESTAS ? [['proponer', '✍️ Crea preguntas']] : []), ['duelo', '⚔️ Duelo'], ['liga', '🏆 Liga'], ['reglamento', '📜 Reglamento']];
   }
   if (!tabs.find(t => t[0] === S.vista)) S.vista = tabs[0][0];
+  sincronizarPadletGotico();
   const clases = S.user.profe ? `<div class="row" style="margin-bottom:8px">${CLASES.map(c => `<button class="btn ${S.clase === c ? '' : 'sec'} sm" onclick="cambiarClase('${c}')">${c}</button>`).join('')}<span class="small">Jornada activa: ${jornadaActiva()} de ${S.config.numJornadas}</span></div>` : '';
   document.getElementById('tabs').innerHTML = clases + (S.user.profe || tabs[0][0] !== 'duelo' ? '<a class="btn blue" href="./ensayo.html" target="_blank" rel="noopener">▶ Vídeo y simulación sin nota</a>' : '') + `<div class="tabs">${tabs.map(t => `<button class="${S.vista === t[0] ? 'on' : ''}" onclick="ir('${t[0]}')">${t[1]}</button>`).join('')}</div>`;
   if (S.user.profe && !rosterLoaded && !DEMO) { document.getElementById('main').innerHTML = '<div class="card">Cargando alumnos…</div>'; return; }
@@ -1979,6 +1984,32 @@ const PADLETS_GOTICO = {
   "2ºC": "https://padlet.com/jorgelanchas1/arte-gotico-2-c-s0269gyypgf5o0c889mf"
 };
 
+function sincronizarPadletGotico() {
+  const panel = document.getElementById('gotico-padlet-panel');
+  if (!panel) return;
+  const url = S.user?.profe && S.vista === 'gotico' && !DEMO ? PADLETS_GOTICO[S.clase] : null;
+  if (!url) {
+    panel.hidden = true;
+    if (panel.dataset.clase) { panel.replaceChildren(); delete panel.dataset.clase; }
+    return;
+  }
+  panel.hidden = false;
+  // No sustituir el iframe en los repintados de Firebase: conserva la sesión y la posición.
+  if (panel.dataset.clase === S.clase) return;
+  const id = url.split('-').pop();
+  const embed = 'https://padlet.com/embed/' + encodeURIComponent(id);
+  panel.dataset.clase = S.clase;
+  panel.innerHTML = `<section class="card doc gotico-padlet-panel">
+    <details open>
+      <summary>🖼️ Trabajos entregados en Padlet · ${esc(S.clase)}</summary>
+      <p>Consulta las cartulinas, las explicaciones orales y las valoraciones de Patrimonio sin salir del aula. El tablero conserva sus permisos y puede pedirte la contraseña.</p>
+      <div class="row gotico-padlet-actions"><a class="btn blue sm" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Abrir en Padlet ↗</a></div>
+      <iframe class="gotico-padlet-frame" src="${esc(embed)}" title="Trabajos de arte gótico · ${esc(S.clase)}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+      <p class="small">Si el tablero no se muestra o necesitas iniciar sesión, utiliza «Abrir en Padlet».</p>
+    </details>
+  </section>`;
+}
+
 function claveGotico() {
   return 'duelos.gotico.' + S.clase + '.' + S.user.key;
 }
@@ -2046,7 +2077,7 @@ function vistaGotico() {
     <ul id="gotico-obras">${S.user.profe ? '' : obrasGoticoHTML(numeroPropio)}</ul>
     ${S.user.profe ? `<form class="card" id="gotico-puntuacion" data-keep hidden onsubmit="event.preventDefault();guardarPuntuacionGotico(this)">
       <h3>Puntuación de Patrimonio</h3>
-      <p>Introduce las puntuaciones de Padlet, separadas por espacios. Cada número es un voto de Patrimonio. Puedes guardar también la nota definitiva.</p>
+      <p>Patrimonio revisa y valora los trabajos directamente en Padlet. Traslada aquí las puntuaciones de Padlet, separadas por espacios, y registra la nota definitiva.</p>
       <label>Votos sobre 8 <input name="votos" type="text" placeholder="6 7 5" aria-describedby="gotico-votos-ayuda"></label>
       <small id="gotico-votos-ayuda">Mínimo de 10 votos por trabajo, uno por cada revisor. Con menos de 10, la media es provisional.</small>
       <label>Nota final sobre 10 <input name="final" type="number" min="0" max="10" step="0.01"></label>
@@ -2063,8 +2094,17 @@ function vistaGotico() {
       <p>${resumenNotaGotico(S.notas[S.user.key]?.gotico)}</p>
       <p>Consulta el comentario de revisión en el Padlet de tu clase. El profesorado pone la nota final.</p>
     </section>`}
-    <p>El trabajo final es individual. Prepara una cartulina digital en vertical, con una imagen por apartado y un audio de 1–2 minutos.</p>
-    <p>Patrimonio de 1.º A y B revisará los trabajos asignados con un acierto, una corrección y una pregunta.</p>
+    <section class="card doc">
+      <h3>Elabora y entrega tu cartulina</h3>
+      <ol>
+        <li>Consulta las tres obras de arte gótico asignadas en esta pestaña.</li>
+        <li>En <b>Canva</b>, crea una cartulina digital vertical. Para cada obra coloca el título, debajo la fotografía y después tu explicación en tus propias palabras.</li>
+        <li>Descarga la cartulina como imagen (PNG o JPG) y publícala en el Padlet de tu clase.</li>
+        <li>Graba o añade en Padlet una explicación oral de 1–2 minutos, identificada con tu trabajo.</li>
+      </ol>
+      <div class="row"><a class="btn blue" href="https://www.canva.com/" target="_blank" rel="noopener noreferrer">Abrir Canva ↗</a></div>
+      <p style="margin-top:8px">Patrimonio de 1.º A y B revisará y puntuará los trabajos directamente en Padlet, con un acierto, una corrección y una pregunta. El profesor registrará las notas en el aula.</p>
+    </section>
     ${PADLETS_GOTICO[S.clase] ? `<p>📌 Publica tu trabajo en el <b>Padlet de ${esc(S.clase)}</b>. Contraseña: <b>gotico2${esc(S.clase.slice(-1).toLowerCase())}</b></p>` : ''}
     <details class="card doc">
       <summary><strong>Ver cartulina de ejemplo · Arte románico</strong></summary>
@@ -2082,20 +2122,11 @@ function vistaGotico() {
       </article>
     </details>
     ${PADLETS_GOTICO[S.clase] ? `<p><a class="btn sec sm" href="${esc(PADLETS_GOTICO[S.clase])}" target="_blank" rel="noopener noreferrer">Abrir el Padlet de ${esc(S.clase)}</a> <small style="display:block;margin-top:6px">Contraseña del Padlet: <b>gotico2${esc(S.clase.slice(-1).toLowerCase())}</b></small></p>` : ''}
-    ${S.user.profe ? '' : `<form data-keep onsubmit="event.preventDefault();guardarBorradorGotico(this)" style="display:grid;gap:12px">
+    ${S.user.profe ? '' : `<details class="card doc"><summary><strong>Borrador de textos (opcional)</strong></summary><form data-keep onsubmit="event.preventDefault();guardarBorradorGotico(this)" style="display:grid;gap:12px;margin-top:12px">
       ${campos.map(([nombre,titulo,pauta]) => `<label>${titulo}<small style="display:block">${pauta}</small><textarea name="${nombre}" rows="4" style="width:100%">${esc(borrador[nombre] || '')}</textarea></label>`).join('')}
       <div><button class="btn sm" type="submit">Guardar borrador</button> <span id="gotico-estado" role="status"></span></div>
-      <small>El borrador queda en este navegador. Publica el trabajo final en el Padlet de tu clase.</small>
-    </form>
-    <form class="card" data-keep onsubmit="event.preventDefault();crearCartulinaGotico(this,${numeroPropio})" style="display:grid;gap:10px">
-      <h3>🖼️ Monta tu cartulina</h3>
-      <p class="small">El Padlet siempre pone la foto encima del texto. Para que cada obra salga con su <b>título y debajo su foto</b>, monta aquí la cartulina: elige una foto de cada obra y la app junta título, foto y el texto de tu borrador en una sola imagen vertical. Descárgala y súbela al Padlet como imagen. El audio lo añades en el Padlet.</p>
-      <label>Foto de la arquitectura <input type="file" name="f_arquitectura" accept="image/*"></label>
-      <label>Foto de la escultura <input type="file" name="f_escultura" accept="image/*"></label>
-      <label>Foto de la pintura, miniatura o vidriera <input type="file" name="f_pintura" accept="image/*"></label>
-      <div><button class="btn sm" type="submit">Crear cartulina</button> <span id="cartulina-estado" role="status"></span></div>
-      <div id="cartulina-salida"></div>
-    </form>`}
+      <small>El borrador se queda en este navegador. Copia tus textos a Canva y publica el trabajo final en el Padlet de tu clase.</small>
+    </form></details>`}
   </section>`;
 }
 
@@ -2162,66 +2193,6 @@ async function guardarPuntuacionGotico(form) {
   }
 }
 
-function cargarImagenLocal(file) {
-  return new Promise((ok, mal) => { if (!file || !file.size) return ok(null); const url = URL.createObjectURL(file); const img = new Image(); img.onload = () => ok(img); img.onerror = () => mal(Error('No se pudo abrir una de las fotos.')); img.src = url; });
-}
-function lineasTexto(ctx, texto, ancho) {
-  const out = [];
-  String(texto || '').split(/\n+/).forEach(parrafo => {
-    let linea = '';
-    parrafo.split(/\s+/).filter(Boolean).forEach(pal => { const prueba = linea ? linea + ' ' + pal : pal; if (ctx.measureText(prueba).width > ancho && linea) { out.push(linea); linea = pal; } else linea = prueba; });
-    if (linea) out.push(linea);
-  });
-  return out;
-}
-async function crearCartulinaGotico(form, numero) {
-  const estado = document.getElementById('cartulina-estado'), salida = document.getElementById('cartulina-salida');
-  const obras = OBRAS_GOTICO[numero - 1];
-  if (!obras) { estado.textContent = 'No tienes obras asignadas. Avisa al profesor.'; return; }
-  let borrador = {}; try { borrador = JSON.parse(localStorage.getItem(claveGotico()) || '{}') || {}; } catch (e) {}
-  const area = document.querySelector('form[data-keep] textarea[name="arquitectura"]')?.form;
-  if (area) borrador = { ...borrador, ...Object.fromEntries(new FormData(area)) };
-  estado.textContent = 'Montando la cartulina…';
-  let imgs;
-  try { imgs = await Promise.all(['arquitectura', 'escultura', 'pintura'].map(k => cargarImagenLocal(form.elements['f_' + k].files[0]))); }
-  catch (e) { estado.textContent = e.message; return; }
-  const W = 1240, M = 70, IW = W - 2 * M, IH = 620;
-  const partes = [['arquitectura', 'Arquitectura', obras[0]], ['escultura', 'Escultura', obras[1]], ['pintura', 'Pintura', obras[2]]];
-  const cv = document.createElement('canvas'), ctx = cv.getContext('2d');
-  const fTit = 'bold 46px Georgia, serif', fTxt = '30px Arial, sans-serif', LH = 42;
-  ctx.font = fTxt;
-  const textos = partes.map(([k]) => lineasTexto(ctx, borrador[k], IW - 40));
-  ctx.font = fTit;
-  const titulos = partes.map(([, tipo, obra], i) => lineasTexto(ctx, `${i + 1}. ${tipo} · ${obra}`, IW - 40));
-  const alto = i => 40 + titulos[i].length * 56 + 20 + (imgs[i] ? IH + 24 : 0) + textos[i].length * LH + 40;
-  const H = 300 + partes.reduce((t, _, i) => t + alto(i) + 30, 0) + 40;
-  cv.width = W; cv.height = H;
-  ctx.fillStyle = '#faf4e8'; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = '#382346'; ctx.fillRect(M, 50, IW, 210);
-  ctx.textAlign = 'center'; ctx.fillStyle = '#f7dfb4'; ctx.font = '30px Arial, sans-serif'; ctx.fillText(`${S.clase} · ${corto(S.user.nombre)}`, W / 2, 110);
-  ctx.fillStyle = '#fff8ea'; ctx.font = 'bold 64px Georgia, serif'; ctx.fillText('Tres obras del gótico', W / 2, 195);
-  ctx.textAlign = 'left';
-  let y = 300;
-  partes.forEach((_, i) => {
-    const h = alto(i);
-    ctx.fillStyle = '#fffdf8'; ctx.strokeStyle = '#e7dac0'; ctx.lineWidth = 2; ctx.fillRect(M, y, IW, h); ctx.strokeRect(M, y, IW, h);
-    let yy = y + 40 + 40;
-    ctx.fillStyle = '#382346'; ctx.font = fTit; titulos[i].forEach(l => { ctx.fillText(l, M + 20, yy); yy += 56; });
-    yy += 4;
-    if (imgs[i]) {
-      const im = imgs[i], esc_ = Math.min((IW - 40) / im.width, IH / im.height), w = im.width * esc_, hh = im.height * esc_;
-      ctx.fillStyle = '#eee4d2'; ctx.fillRect(M + 20, yy, IW - 40, IH);
-      ctx.drawImage(im, M + 20 + (IW - 40 - w) / 2, yy + (IH - hh) / 2, w, hh);
-      yy += IH + 24 + 30;
-    } else yy += 10;
-    ctx.fillStyle = '#241a2d'; ctx.font = fTxt; textos[i].forEach(l => { ctx.fillText(l, M + 20, yy); yy += LH; });
-    y += h + 30;
-  });
-  const url = cv.toDataURL('image/jpeg', 0.9);
-  const nombre = `Cartulina gotico ${S.clase.replace('º', '')} ${numero}.jpg`;
-  salida.innerHTML = `<img src="${url}" alt="Vista previa de tu cartulina" style="max-width:100%;border-radius:8px;border:1px solid #ddd"><p><a class="btn" href="${url}" download="${esc(nombre)}">⬇️ Descargar cartulina</a></p>`;
-  estado.textContent = imgs.some(x => !x) ? 'Hecho. Falta alguna foto: si la añades, vuelve a pulsar «Crear cartulina».' : 'Hecho. Descárgala y súbela al Padlet.';
-}
 function guardarBorradorGotico(form) {
   const borrador = Object.fromEntries(new FormData(form));
   const estado = document.getElementById('gotico-estado');
@@ -2245,7 +2216,7 @@ document.addEventListener('visibilitychange',actualizarDiaPanel);
 setInterval(actualizarDiaPanel,60000);
 const AVISOS_ALUMNADO = [
   ['17 dic', '⚔️ <b>Duelos:</b> para retar o ser retado tienes que tener validados <b>los 10 bloques</b>. Los duelos que se empezaron sin tenerlos se han anulado. Termina y entrega tus apuntes.'],
-  ['17 dic', '🖼️ <b>Arte gótico:</b> en la pestaña <b>Arte gótico</b> tienes el nuevo apartado <b>«Monta tu cartulina»</b>. Elige una foto de cada obra y la app pone el título, debajo la foto y debajo tu texto. Descarga la imagen y súbela al Padlet. El audio lo añades en el Padlet.']
+  ['19 dic', '🖼️ <b>Arte gótico:</b> consulta tus tres obras en la pestaña <b>Arte gótico</b>. Diseña tu cartulina digital vertical en <b>Canva</b>: título, foto y texto de cada obra. Descárgala como imagen y publícala en el <b>Padlet</b> de tu clase con tu audio de 1–2 minutos. Los alumnos de Patrimonio revisarán y puntuarán directamente en Padlet.']
 ];
 const avisosHTML = () => `<div class="aviso" style="text-align:left"><b>📢 Avisos del profesor</b><ul style="margin:6px 0 0;padding-left:20px">${AVISOS_ALUMNADO.map(([f, t]) => `<li style="margin:4px 0"><span class="small">${f}</span> · ${t}</li>`).join('')}</ul></div>`;
 function vistaNoticias(resumen=false) {
