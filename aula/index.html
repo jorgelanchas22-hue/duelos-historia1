@@ -2287,6 +2287,7 @@ function vistaGotico() {
   ];
   return `<section class="card doc">
     <h2>Trabajo de arte gótico · ${esc(S.clase)}</h2>
+    <p class="small"><b>${codigosDe('gotico')}.</b> Tiene su propia nota, aparte de la de los duelos.</p>${criteriosHTML('gotico')}
     ${S.user.profe ? `<label for="gotico-numero">Alumno de la clase</label>
     <select id="gotico-numero" onchange="mostrarObrasGotico()">
       <option value="">Elige un alumno</option>
@@ -2551,6 +2552,22 @@ async function fijarBloqueHoy(form) {
   }
 }
 
+// Criterios de evaluación de 2.º de ESO (Andalucía, Orden de 30 de mayo de 2023, anexo II) y actividad con la que se trabajan.
+const CRITERIOS = {
+  '1.1': 'Elaborar, expresar y presentar contenidos propios en forma de esquemas, tablas informativas y otros formatos mediante el desarrollo de estrategias de búsqueda, selección y tratamiento de información relativas a procesos y acontecimientos relevantes del presente y del pasado.',
+  '2.3': 'Incorporar y utilizar adecuadamente términos, conceptos y acontecimientos relacionados con la geografía, la historia y otras disciplinas de las ciencias sociales, a través de intervenciones orales, textos escritos y otros productos, mostrando planteamientos originales y propuestas creativas.',
+  '5.1': 'Identificar, interpretar y analizar los mecanismos que han regulado la convivencia y la vida en común a lo largo de la historia, desde el origen de la sociedad a las distintas civilizaciones que se han ido sucediendo, señalando los principales modelos de organización social, política, económica y religiosa que se han ido gestando.',
+  '5.3': 'Mostrar actitudes pacíficas y respetuosas y asumir las normas como marco necesario para la convivencia, demostrando capacidad crítica e identificando y respondiendo de manera asertiva ante las situaciones de injusticia y desigualdad.',
+  '7.4': 'Valorar, proteger y conservar el patrimonio artístico, histórico y cultural como fundamento de la identidad colectiva local, autonómica, nacional, europea y universal, considerándolo un bien para el disfrute recreativo y cultural y un recurso para el desarrollo de los pueblos.'
+};
+const CRITERIOS_DE = { apuntes: ['1.1'], aprendizaje: ['2.3', '5.1'], participacion: ['5.3'], gotico: ['7.4'] };
+// Códigos de una actividad, por ejemplo «Criterios 2.3 y 5.1».
+const codigosDe = a => (CRITERIOS_DE[a].length > 1 ? 'Criterios ' : 'Criterio ') + CRITERIOS_DE[a].join(' y ');
+// Desplegable con el texto oficial de los criterios de las actividades indicadas.
+function criteriosHTML(...actividades) {
+  return `<details class="small"><summary>Ver el texto oficial de los criterios</summary>${actividades.flatMap(a => CRITERIOS_DE[a]).map(c => `<p style="margin-top:6px"><b>${c}.</b> ${CRITERIOS[c]}</p>`).join('')}</details>`;
+}
+
 // Explica cómo se evalúa una actividad o, si no se indica, las tres.
 function recordatorioEvaluacion(actividad) {
   const criterios = {
@@ -2558,8 +2575,8 @@ function recordatorioEvaluacion(actividad) {
     aprendizaje: ['Aprendizaje', 'Se calcula con el porcentaje de aciertos al responder en los duelos.'],
     participacion: ['Participación', 'Se cuentan los duelos jugados respecto al objetivo. Las victorias y las derrotas solo cuentan para la liga.']
   };
-  return (actividad ? [criterios[actividad]] : Object.values(criterios))
-    .map(([titulo, texto]) => `<p class="small"><b>${titulo}.</b> ${texto}</p>`).join('');
+  const claves = actividad ? [actividad] : Object.keys(criterios);
+  return claves.map(a => `<p class="small"><b>${criterios[a][0]}.</b> ${criterios[a][1]} <b>${codigosDe(a)}.</b></p>`).join('') + (actividad ? '' : criteriosHTML(...claves));
 }
 
 // Tarjeta del bloque de hoy con el siguiente paso que debe dar el alumno.
@@ -3326,15 +3343,15 @@ function vistaIncidencias() {
 // Resultados y notas de la rúbrica de cada alumno.
 function vistaResultados() {
   const cl = clasificacion(S.clase).slice().sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')), obj = S.config.objetivoDuelos || 6;
-  return `<div class="card"><h2>📊 Resultados · ${S.clase}</h2><p class="small" style="margin-bottom:8px">Rúbrica de tres criterios con el mismo peso y valores 10 · 7 · 5 · 2; la nota es la media. <b>Apuntes:</b> 10 bloques = 10 · 8–9 = 7 · 5–7 = 5 · menos = 2. <b>Aprendizaje</b> (aciertos al responder): ≥75 % = 10 · ≥50 % = 7 · ≥25 % = 5 · menos = 2. <b>Participación</b> (duelos jugados sobre ${obj}): todos = 10 · ≥2/3 = 7 · ≥1/3 = 5 · menos = 2. Ganar o perder en la liga no cuenta en la nota. <b>Pendiente:</b> todavía no tiene ningún duelo confirmado.</p>
-  <div style="overflow-x:auto"><table><tr><th>Alumno</th><th>Apuntes</th><th>Aciertos</th><th>Jugados</th><th>Faltas</th><th>C1 Apuntes</th><th>C2 Aprendizaje</th><th>C3 Participación</th><th>Nota</th><th>Liga</th><th></th></tr>
+  return `<div class="card"><h2>📊 Resultados · ${S.clase}</h2><p class="small" style="margin-bottom:8px">Rúbrica de tres apartados con el mismo peso y valores 10 · 7 · 5 · 2; la nota es la media. <b>Apuntes:</b> 10 bloques = 10 · 8–9 = 7 · 5–7 = 5 · menos = 2. <b>Aprendizaje</b> (aciertos al responder): ≥75 % = 10 · ≥50 % = 7 · ≥25 % = 5 · menos = 2. <b>Participación</b> (duelos jugados sobre ${obj}): todos = 10 · ≥2/3 = 7 · ≥1/3 = 5 · menos = 2. Ganar o perder en la liga no cuenta en la nota. <b>Pendiente:</b> todavía no tiene ningún duelo confirmado.</p>${criteriosHTML('apuntes', 'aprendizaje', 'participacion')}<p class="small" style="margin:8px 0">Para el criterio 5.3, la app solo cuenta los duelos jugados: complétalo con tu observación en clase.</p>
+  <div style="overflow-x:auto"><table><tr><th>Alumno</th><th>Apuntes</th><th>Aciertos</th><th>Jugados</th><th>Faltas</th><th>C1 Apuntes<br><span class="small">${codigosDe('apuntes')}</span></th><th>C2 Aprendizaje<br><span class="small">${codigosDe('aprendizaje')}</span></th><th>C3 Participación<br><span class="small">${codigosDe('participacion')}</span></th><th>Nota</th><th>Liga</th><th></th></tr>
   ${cl.map(x => `<tr><td>${esc(corto(x.nombre))}</td><td>${x.val}/10</td><td>${x.intentos ? `${x.aciertos}/${x.intentos} (${Math.round(x.aciertos / x.intentos * 100)}%)` : '—'}</td><td>${x.jugados.length}</td><td>${x.faltas}</td><td>${x.rub.ap}</td><td>${x.rub.ac ?? '—'}</td><td>${x.prueba ? '—' : x.rub.pa ?? '—'}</td><td><b>${x.prueba ? '—' : x.rub.nota ?? 'Pendiente'}</b></td><td class="small">${x.V}V ${x.D}D · ${x.pts} pts</td><td>${x.prueba ? `<button class="btn sm" style="background:#B45309" onclick="pruebaAlternativa('${x.key}')">📝 Prueba</button>` : ''}</td></tr>`).join('')}</table></div>
   <p class="small" style="margin-top:8px">Quien va a prueba alternativa no tiene nota de participación: pon la nota de la prueba en su lugar.</p>
   <button class="btn sec sm" style="margin-top:10px" onclick="exportarCSV()">⬇️ Exportar CSV</button></div>${tarjetaInsigniasProfe()}${listaActas()}`;
 }
 // Descarga los resultados en un archivo CSV, que se abre con Excel.
 function exportarCSV() {
-  const cl = clasificacion(S.clase).slice().sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')), rows = [['Alumno', 'Email', 'Medida', 'Apuntes validados', 'Aciertos', 'Intentos', 'Faltas', 'Jugados', 'Victorias', 'Derrotas', 'Puntos liga', 'C1 Apuntes', 'C2 Aprendizaje', 'C3 Participación', 'Nota', 'Prueba alternativa']];
+  const cl = clasificacion(S.clase).slice().sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')), rows = [['Alumno', 'Email', 'Medida', 'Apuntes validados', 'Aciertos', 'Intentos', 'Faltas', 'Jugados', 'Victorias', 'Derrotas', 'Puntos liga', `C1 Apuntes (${codigosDe('apuntes')})`, `C2 Aprendizaje (${codigosDe('aprendizaje')})`, `C3 Participación (${codigosDe('participacion')})`, 'Nota', 'Prueba alternativa']];
   cl.forEach(x => rows.push([x.nombre, x.email || '', ['', 'PRA', 'ACS'][nivelDe(x.key)], x.val, x.aciertos, x.intentos, x.faltas, x.jugados.length, x.V, x.D, x.pts, x.rub.ap, x.rub.ac ?? '', x.prueba ? '' : x.rub.pa ?? '', x.prueba ? '' : String(x.rub.nota ?? 'Pendiente').replace('.', ','), x.prueba ? 'Sí' : 'No']));
   const csv = '﻿' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `duelos_tema6_${S.clase}.csv`; a.click();
