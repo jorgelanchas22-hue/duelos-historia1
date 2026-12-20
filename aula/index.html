@@ -175,7 +175,7 @@ Causa y consecuencia: ________ → ________ → ________
 </ul>
 <h3>Apoyos</h3>
 <ul>
-<li>Plantilla de nivel 1 todo el tiempo que haga falta.</li><li>Un epígrafe cada vez.</li><li>Preguntas en tandas de 5.</li><li>Ensayo de duelo antes de la liga.</li><li>En los duelos no hay cronómetro.</li>
+<li>Plantilla de nivel 1 todo el tiempo que haga falta.</li><li>Un epígrafe cada vez.</li><li>Preguntas en tandas de 5.</li><li>Ensayo de duelo antes de la liga.</li><li>En los duelos hay un temporizador para responder: practica antes con la simulación.</li>
 </ul>`;
 
 // Reglamento de los duelos. Es una función porque parte del texto depende de la configuración.
@@ -1588,7 +1588,15 @@ const ACTIVOS_JUEGO = ['ppt', 'jugando'];
 const TIEMPO_RESP = { 0: 20, 1: 35, 2: 45 };
 const tiempoDe = k => TIEMPO_RESP[nivelDe(k)] || TIEMPO_RESP[0];
 const CRONO = {}; // inicio local de cada pregunta: clave duelo_ronda_pregunta
-const cronoKey = d => `${d.id}_${d.ronda.n}_${d.ronda.qid}`;
+const cronoKey = d => `${d.id}_${d.inicio || 0}_${d.ronda.n}_${d.ronda.qid}`;
+// Pone en marcha la cuenta atrás de una pregunta. El inicio se guarda en el navegador para que siga contando al recargar.
+function iniciarCrono(ck, lim) {
+  let previo = null;
+  try { previo = JSON.parse(localStorage.getItem('duelosCrono')); } catch { /* sin datos guardados */ }
+  const t0 = previo?.k === ck && previo.t0 <= Date.now() ? previo.t0 : Date.now();
+  CRONO[ck] = { t0, lim };
+  try { localStorage.setItem('duelosCrono', JSON.stringify({ k: ck, t0 })); } catch { /* el navegador no permite guardar */ }
+}
 // Actualiza la cuenta atrás; si llega a cero, registra «no lo sé».
 function tickCrono() {
   const el = document.getElementById('cronoResp'); if (!el) return;
@@ -2961,7 +2969,7 @@ async function retirarExtra(k, id, extraId) {
 // Dibuja el duelo según su estado y según quién lo mire.
 function vistaDuelo() {
   const me = S.user.key, d = dueloActivoDe(me);
-  if (!d) return `<div class="card"><h2>⚔️ Duelo</h2><p>No tienes ningún duelo en marcha. Ve a <b>Liga</b> para retar a un compañero.</p><button class="btn" onclick="ir('liga')">Ir a la liga</button></div>`;
+  if (!d) return `<div class="card"><h2>⚔️ Duelo</h2><p>No tienes ningún duelo en marcha. ${S.config.retoLibre ? 'Ve a <b>Liga</b> para retar a un compañero.' : 'El profesor forma las parejas: cuando te toque, tu duelo aparecerá aquí.'}</p><button class="btn" onclick="ir('liga')">${S.config.retoLibre ? 'Ir a la liga' : 'Ver la liga'}</button></div>`;
   const riv = d.a === me ? d.b : d.a, R = corto(nombreDe(riv)), YO = corto(nombreDe(me));
   const head = `<h2>⚔️ ${esc(YO)} vs ${esc(R)}</h2>`;
   // Reto enviado, pendiente de aceptar.
@@ -3011,7 +3019,7 @@ function vistaDuelo() {
       else if (!soyPreg) {
         // El cronómetro empieza cuando la pregunta ya se ha leído.
         const ck = cronoKey(d);
-        if (!ron.respondio && !CRONO[ck]) CRONO[ck] = { t0: Date.now(), lim: tiempoDe(me) };
+        if (!ron.respondio && !CRONO[ck]) iniciarCrono(ck, tiempoDe(me));
         const agotado = CRONO[ck] && CRONO[ck].agotado;
         cuerpo += ron.respondio ? `<p class="ok">${agotado && ron.respondio === 'no' ? '⏱️ Se ha acabado el tiempo.' : 'Has dicho: ' + (ron.respondio === 'si' ? 'ya he respondido' : 'no lo sé') + '.'} Ahora ${esc(preg)} dice su respuesta.</p><div class="memoria"><div class="tit">👀 Vigila a ${esc(preg)}</div><p>Tiene que responder <b>de memoria, sin mirar la respuesta, los papeles ni el Chromebook</b>.</p></div>` : `<div id="cronoResp" class="crono" data-k="${esc(ck)}" data-id="${esc(d.id)}">⏱️ <b>${Math.max(0, Math.ceil(CRONO[ck].lim - (Date.now() - CRONO[ck].t0) / 1000))}</b> s para responder</div><p>Responde <b>en voz alta</b>, de memoria. Después pulsa:</p><div class="grid2"><button class="btn big" onclick='respondio(${JSON.stringify({ id: d.id })},"si")'>Ya he respondido</button><button class="btn big sec" onclick='respondio(${JSON.stringify({ id: d.id })},"no")'>No lo sé</button></div>`;
       }
