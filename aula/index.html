@@ -1365,7 +1365,7 @@ function toast(t) { setStatus(t); }
 function FireStore(db) {
   const r = p => db.ref(ROOT + (p ? '/' + p : ''));
   return {
-    on(p, cb) { const ref = r(p); const h = s => cb(s.val()); ref.on('value', h, e => { console.error(p, e); setStatus('⚠️ Sin permiso para leer ' + p); }); return () => ref.off('value', h); },
+    on(p, cb, sinPermiso) { const ref = r(p); const h = s => cb(s.val()); ref.on('value', h, e => { if (sinPermiso) return sinPermiso(e); console.error(p, e); setStatus('⚠️ Sin permiso para leer ' + p); }); return () => ref.off('value', h); },
     get: async p => (await r(p).once('value')).val(),
     set: (p, v) => r(p).set(v),
     update: o => r('').update(o),
@@ -1409,6 +1409,8 @@ const S = {
   alumnos: {}, config: CONFIG_DEFECTO,
   // Datos del grupo que llegan de la base de datos.
   apuntes: {}, notas: {}, asistencia: {}, duelos: {}, incidencias: {},
+  // Niveles por grupo: el profesor los recibe todos; cada alumno, solo el suyo. nivelListo indica si ya han llegado.
+  niveles: {}, nivelListo: false,
   // Preguntas creadas por el alumnado.
   propias: {}, propuestas: {}, extra: {}, borrador: {}, editProp: {},
   // Selecciones de pantalla: duelo, bloques, respuestas visibles y tanda de preguntas.
@@ -1452,6 +1454,8 @@ function stopListeners() {
   S.alumnos = {};
   S.apuntes = {};
   S.notas = {};
+  S.niveles = {};
+  S.nivelListo = false;
   S.vista = 'inicio';
 }
 // Escucha la configuración y las listas, e identifica a qué grupo pertenece el alumno.
@@ -1487,6 +1491,7 @@ function escuchaClase() {
   subsClase.forEach(f => f()); subsClase = [];
   if (!S.user?.profe && !S.user?.clase && !DEMO) return;
   const c = S.clase; S.apuntes = {}; S.duelos = {}; S.asistencia = {}; S.incidencias = {}; S.notas = {}; S.propias = {}; S.propuestas = {}; S.extra = {};
+  S.niveles = {}; S.nivelListo = false;
   if (PROPUESTAS) subsClase.push(store.on('extra/' + c, v => { S.extra = v || {}; registrarExtra(); render(); }));
   S.resumenApuntes = {};
   // El profesor recibe los apuntes de todos los grupos; el alumno, solo los del suyo.
@@ -1495,11 +1500,18 @@ function escuchaClase() {
       if (S.clase !== c || !S.user) return;
       if (grupo === c) S.apuntes = v || {};
       S.resumenApuntes[grupo] = v || {};
+      prepararPreguntas();
       if (grupo === c || S.vista === 'noticias') render();
     }));
   }
-  subsClase.push(store.on('duelos/' + c, v => { S.duelos = v || {}; render(); }));
+  subsClase.push(store.on('duelos/' + c, v => { S.duelos = v || {}; render(); prepararPreguntas(); }));
   subsClase.push(store.on('asistencia/' + c, v => { S.asistencia = v || {}; render(); }));
+  // Niveles. Si las reglas de Firebase aún no permiten leerlos, se usa el dato antiguo de la lista.
+  if (S.user) {
+    const propio = S.user.key, profe = S.user.profe;
+    const listo = v => { S.niveles = profe ? v || {} : { [c]: { [propio]: v } }; S.nivelListo = true; render(); prepararPreguntas(); };
+    subsClase.push(store.on(profe ? 'niveles' : 'niveles/' + c + '/' + propio, listo, () => listo(null)));
+  }
   // El profesor ve las incidencias y notas del grupo; cada alumno, solo sus notas.
   if (S.user && S.user.profe) {
     subsClase.push(store.on('incidencias/' + c, v => { S.incidencias = v || {}; render(); }));
@@ -1564,7 +1576,7 @@ function salir() { if (DEMO) { S.user = null; render(); return; } firebase.app('
 // Revisa la configuración recibida y completa los valores que falten.
 function normConfig(v) {
   if (!v) return clone(CONFIG_DEFECTO);
-  return { jornadaActiva: Number(v.jornadaActiva) || 1, numJornadas: Number(v.numJornadas) || 3, minBloques: Math.min(10, Math.max(1, Number(v.minBloques) || 5)), objetivoDuelos: Math.max(1, Number(v.objetivoDuelos) || 6), retoLibre: !!v.retoLibre, parejas: v.parejas || {}, bloquesHoy: v.bloquesHoy || {} };
+  return { jornadaActiva: Number(v.jornadaActiva) || 1, numJornadas: Number(v.numJornadas) || 3, minBloques: Math.min(10, Math.max(1, Number(v.minBloques) || 5)), objetivoDuelos: Math.max(1, Number(v.objetivoDuelos) || 6), retoLibre: !!v.retoLibre, parejas: v.parejas || {}, bloquesHoy: v.bloquesHoy || {}, nivelesProtegidos: !!v.nivelesProtegidos };
 }
 // ===================== DATOS DERIVADOS =====================
 // Cálculos que se obtienen a partir de los datos guardados en S.
@@ -1581,7 +1593,8 @@ const minBloques = () => 10; // regla fija: hay que tener validados los 10 bloqu
 // Devuelve los bloques sin validar solo si aún no llega al mínimo para jugar
 const faltaBloques = k => validados(k).length >= minBloques() ? [] : TODOS.filter(b => estadoApunte(k, b) !== 'validado');
 const cuantosFaltan = k => Math.max(0, minBloques() - validados(k).length);
-const nivelDe = (k, c = S.clase) => Number(((S.alumnos[c] || {})[k] || {}).n) || 0; // 0 ordinario · 1 PRA · 2 ACS (solo profesor)
+// 0 ordinario · 1 PRA · 2 ACS. El alumno solo conoce su propio nivel. El dato de la lista es el antiguo, anterior a protegerlos.
+const nivelDe = (k, c = S.clase) => Number(S.niveles[c]?.[k] ?? S.alumnos[c]?.[k]?.n) || 0;
 // Estados en los que el duelo ocupa la pantalla del alumno.
 const ACTIVOS_JUEGO = ['ppt', 'jugando'];
 // Tiempo para responder según el nivel de quien responde (solo lo ve quien responde)
@@ -1624,12 +1637,33 @@ function bancoDe(k) {
 
   return p;
 }
-// Ofrece hasta seis preguntas sin repetir. La semilla mantiene las mismas hasta que se piden otras.
+// Quien responde prepara en su equipo las preguntas que le pueden hacer y las deja en el duelo.
+// Así quien pregunta no necesita conocer el nivel de su compañero.
+const preparando = new Set();
+async function prepararPreguntas() {
+  if (!S.user || S.user.profe || !S.nivelListo || !S.resumenApuntes?.[S.clase]) return;
+  const me = S.user.key, d = dueloActivoDe(me);
+  if (!d || d.estado !== 'jugando' || d.ronda?.fase !== 'elegir' || d.preguntador === me || d.ronda.cand || d.ronda.agotadas) return;
+  const clave = `${d.id}_${d.inicio || 0}_${d.ronda.n}`;
+  if (preparando.has(clave)) return;
+  preparando.add(clave);
+  const usadas = d.usadas || {}, ya = preguntadasA(me);
+  const ids = barajar(bancoDe(me).filter(q => !usadas[q.id] && !ya.has(q.id)), Math.random()).slice(0, 18).map(q => q.id);
+  let hecho = false;
+  try {
+    hecho = (await store.tx(dref(d), c => {
+      if (!c || c.estado !== 'jugando' || c.ronda?.fase !== 'elegir' || c.ronda.n !== d.ronda.n || c.preguntador === me || c.ronda.cand || c.ronda.agotadas) return undefined;
+      if (ids.length) c.ronda.cand = ids; else c.ronda.agotadas = true;
+      return c;
+    })).committed;
+  } catch (e) { console.error(e); toast('No se pudieron preparar las preguntas. Recarga la página.'); }
+  if (!hecho) preparando.delete(clave);
+}
+// Muestra de seis en seis las preguntas que ha preparado el compañero.
 function candidatas(d) {
-  const resp = d.preguntador === d.a ? d.b : d.a, usadas = d.usadas || {}, ya = preguntadasA(resp);
-  const pool = bancoDe(resp).filter(q => !usadas[q.id] && !ya.has(q.id));
-  const r = S.reroll[d.id + '_' + d.ronda.n] || 0;
-  return barajar(pool, d.id + '#' + d.ronda.n + '#' + r).slice(0, 6);
+  const todas = (d.ronda.cand || []).map(qOf), grupos = Math.ceil(todas.length / 6) || 1;
+  const r = (S.reroll[d.id + '_' + d.ronda.n] || 0) % grupos;
+  return todas.slice(r * 6, r * 6 + 6);
 }
 // Nota media de tres criterios: apuntes (ap), aciertos (ac) y participación (pa).
 function rubrica(x, objetivo) {
@@ -1707,9 +1741,12 @@ async function elegirInicio(d, quien) {
   await store.tx(dref(d), c => {
     if (!c || c.estado !== 'ppt') return undefined;
     c.ppt = c.ppt || {}; c.ppt[me] = quien;
+    // Con preguntas adaptadas, empieza preguntando el compañero; si las tienen los dos, decide lo que hayan marcado.
+    if (nivelDe(me)) { if (c.cede && c.cede !== me) delete c.cede; else c.cede = me; }
     if (c.ppt[c.a] && c.ppt[c.b]) {
-      if (c.ppt[c.a] === c.ppt[c.b]) { let ini = c.ppt[c.a]; const na = nivelDe(c.a), nb = nivelDe(c.b); if (!na && nb) ini = c.a; else if (na && !nb) ini = c.b; c.estado = 'jugando'; c.preguntador = ini; c.empieza = ini; c.inicio = Date.now(); c.marcador = { [c.a]: 0, [c.b]: 0 }; c.ronda = { n: 1, fase: 'elegir', intento: 1 }; delete c.ppt; }
+      if (c.ppt[c.a] === c.ppt[c.b]) { const ini = c.cede ? (c.cede === c.a ? c.b : c.a) : c.ppt[c.a]; c.estado = 'jugando'; c.preguntador = ini; c.empieza = ini; c.inicio = Date.now(); c.marcador = { [c.a]: 0, [c.b]: 0 }; c.ronda = { n: 1, fase: 'elegir', intento: 1 }; delete c.ppt; }
       else { c.pptError = true; delete c.ppt; }
+      delete c.cede;
     } else c.pptError = false;
     return c;
   });
@@ -1719,7 +1756,7 @@ async function elegirPregunta(d, qid) {
   await store.tx(dref(d), c => {
     if (!c || c.estado !== 'jugando' || c.ronda.fase !== 'elegir' || c.preguntador !== S.user.key) return undefined;
     const rival = c.preguntador === c.a ? c.b : c.a;
-    if ((c.usadas || {})[qid] || preguntadasA(rival).has(qid) || !bancoDe(rival).some(q => q.id === qid)) return undefined;
+    if ((c.usadas || {})[qid] || preguntadasA(rival).has(qid) || !(c.ronda.cand || []).includes(qid)) return undefined;
     c.ronda = { n: c.ronda.n, fase: 'responder', qid, intento: 1 }; return c;
   });
 }
@@ -1774,7 +1811,7 @@ async function votar(d, caso) {
     c.preguntador = resp; c.ronda = { n: c.ronda.n + 1, fase: 'elegir', intento: 1 };
     return c;
   });
-  if (incid) await store.set(`incidencias/${S.clase}/${d.id}_${incid.qid}`, { ...incid, estado: 'abierta' });
+  if (incid) await store.set(`incidencias/${S.clase}/${d.id}_${incid.qid}_${incid.ts}`, { ...incid, estado: 'abierta' });
 }
 // ---------- Firma del acta (un toque, con la cuenta del colegio) ----------
 // Recuadro para firmar el acta al terminar el duelo.
@@ -1799,7 +1836,8 @@ async function confirmar(d) {
 async function pedirRevision(d) {
   const motivo = prompt('Explica brevemente el desacuerdo para el profesor:') || '';
   await store.tx(dref(d), c => c && c.estado === 'finalizado' ? (c.estado = 'revision', c) : undefined);
-  await store.set(`incidencias/${S.clase}/${d.id}_final`, { tipo: 'resultado', duelo: d.id, motivo, por: S.user.key, estado: 'abierta', ts: Date.now() });
+  const ts = Date.now(); // la hora distingue las peticiones de un mismo duelo si se repite
+  await store.set(`incidencias/${S.clase}/${d.id}_final_${ts}`, { tipo: 'resultado', duelo: d.id, motivo, por: S.user.key, estado: 'abierta', ts });
 }
 
 // ===================== PROFESOR: ACCIONES =====================
@@ -1876,8 +1914,8 @@ async function solicitarRevision(b, form) {
 // Guarda la asistencia y cierra incidencias.
 async function marcarAsistencia(j, k, v) { await store.set(`asistencia/${S.clase}/${j}/${k}`, v || null); }
 async function resolverIncidencia(id) { await store.set(`incidencias/${S.clase}/${id}/estado`, 'resuelta'); }
-// Cierra la petición de revisión de un duelo, si sigue abierta.
-async function cerrarRevision(dId) { if (S.incidencias[dId + '_final']?.estado === 'abierta') await resolverIncidencia(dId + '_final'); }
+// Cierra las peticiones de revisión de un duelo que sigan abiertas.
+async function cerrarRevision(dId) { for (const [id, i] of Object.entries(S.incidencias)) if (i.duelo === dId && i.tipo === 'resultado' && i.estado === 'abierta') await resolverIncidencia(id); }
 // El profesor da por bueno un duelo terminado, aunque falten firmas o esté en revisión.
 async function validarResultado(dId) {
   const x = S.duelos[dId]; if (!x) return;
@@ -2970,6 +3008,7 @@ async function retirarExtra(k, id, extraId) {
 function vistaDuelo() {
   const me = S.user.key, d = dueloActivoDe(me);
   if (!d) return `<div class="card"><h2>⚔️ Duelo</h2><p>No tienes ningún duelo en marcha. ${S.config.retoLibre ? 'Ve a <b>Liga</b> para retar a un compañero.' : 'El profesor forma las parejas: cuando te toque, tu duelo aparecerá aquí.'}</p><button class="btn" onclick="ir('liga')">${S.config.retoLibre ? 'Ir a la liga' : 'Ver la liga'}</button></div>`;
+  if (!S.nivelListo) return '<div class="card"><h2>⚔️ Duelo</h2><p>Cargando el duelo…</p></div>';
   const riv = d.a === me ? d.b : d.a, R = corto(nombreDe(riv)), YO = corto(nombreDe(me));
   const head = `<h2>⚔️ ${esc(YO)} vs ${esc(R)}</h2>`;
   // Reto enviado, pendiente de aceptar.
@@ -3001,8 +3040,9 @@ function vistaDuelo() {
   if (ron.fase === 'elegir') {
     if (soyPreg) {
       const cand = candidatas(d), rk = d.id + '_' + ron.n;
-      cuerpo = `<p><b>Te toca preguntar.</b> Elige una de estas preguntas y lee <b>solo el enunciado</b> en voz alta.</p>${cand.map(q => `<button class="qitem" onclick='elegirPregunta(${JSON.stringify({ id: d.id })},"${q.id}")'><span class="small">Bloque ${q.bloque}</span><br>${esc(q.enunciado)}</button>`).join('')}
-      ${cand.length === 6 ? `<button class="btn sec sm" onclick="S.reroll['${rk}']=(S.reroll['${rk}']||0)+1;render()">Otras preguntas</button>` : ''}
+      if (!ron.cand && !ron.agotadas) cuerpo = `<p style="font-size:1.1rem">⏳ <b>Te toca preguntar.</b> El Chromebook de ${esc(R)} está preparando las preguntas…</p><p class="small">Si tarda más de unos segundos, pide a ${esc(R)} que tenga la app abierta y recargue la página.</p>`;
+      else cuerpo = `<p><b>Te toca preguntar.</b> Elige una de estas preguntas y lee <b>solo el enunciado</b> en voz alta.</p>${cand.map(q => `<button class="qitem" onclick='elegirPregunta(${JSON.stringify({ id: d.id })},"${q.id}")'><span class="small">Bloque ${q.bloque}</span><br>${esc(q.enunciado)}</button>`).join('')}
+      ${(ron.cand || []).length > 6 ? `<button class="btn sec sm" onclick="S.reroll['${rk}']=(S.reroll['${rk}']||0)+1;render()">Otras preguntas</button>` : ''}
       ${cand.length ? '' : '<p class="aviso">Se han agotado las preguntas nuevas para este turno. Avisa al profesor para que revise el duelo.</p>'}`;
     } else cuerpo = `<p style="font-size:1.1rem">⏳ <b>${esc(preg)}</b> está eligiendo una pregunta para ti. Cierra el libro y prepárate.</p>`;
   } else {
@@ -3205,7 +3245,7 @@ function vistaIncidencias() {
   ${inc.map(i => { const d = S.duelos[i.duelo] || {}; const ns = (i.duelo || '').split('|').map(k => corto(nombreDe(k))).join(' vs ');
     return `<div style="border:2px solid ${i.estado === 'abierta' ? '#FACC15' : '#E5E7EB'};border-radius:10px;padding:10px;margin-bottom:8px"><b>${esc(ns)}</b> · ${new Date(i.ts).toLocaleString('es-ES')} · ${i.estado === 'abierta' ? '<span class="pill p-rev">Abierta</span>' : '<span class="pill p-val">Resuelta</span>'}
     ${i.tipo === 'pregunta' ? `<p>Pregunta ${i.qid} anulada: no se pusieron de acuerdo (${Object.entries(i.votos || {}).map(([k, v]) => esc(corto(nombreDe(k))) + ': ' + ({ resp: 'acertó quien respondía', preg: 'acertó quien preguntaba', ninguno: 'fallaron los dos' })[v]).join(' · ')}).</p><p class="small">${esc(qOf(i.qid).enunciado)}</p>` : `<p>Desacuerdo con el resultado final (${d.marcador ? Object.entries(d.marcador).map(([k, v]) => esc(corto(nombreDe(k))) + ' ' + v).join(' – ') : ''}). Motivo: ${esc(i.motivo || '—')}</p>`}
-    <div class="row">${S.duelos[i.duelo] ? `<button class="btn sec sm" onclick="actaDuelo('${esc(i.duelo)}')">📄 Acta</button>` : ''}${i.tipo === 'resultado' && d.estado === 'revision' ? `<button class="btn sm" onclick="validarResultado('${i.duelo}')">Validar resultado</button><button class="btn red sm" onclick="anularDuelo('${i.duelo}')">Anular duelo (se repite)</button>` : ''}
+    <div class="row">${S.duelos[i.duelo] ? `<button class="btn sec sm" onclick="actaDuelo('${esc(i.duelo)}')">📄 Acta</button>` : ''}${i.estado === 'abierta' && i.tipo === 'resultado' && d.estado === 'revision' ? `<button class="btn sm" onclick="validarResultado('${i.duelo}')">Validar resultado</button><button class="btn red sm" onclick="anularDuelo('${i.duelo}')">Anular duelo (se repite)</button>` : ''}
     ${i.estado === 'abierta' ? `<button class="btn sec sm" onclick="resolverIncidencia('${i.id}')">Marcar como resuelta</button>` : ''}</div></div>`; }).join('')}</div>`;
 }
 
@@ -3455,6 +3495,7 @@ function vistaAjustes() {
   </details>
   ${DEMO || med.length ? `<details class="card"><summary style="cursor:pointer;font-weight:700">🔒 Ajustes individuales · ${S.clase} ${nMed ? '(' + nMed + ')' : ''}</summary>
   <p class="small">Solo tú ves los perfiles. PRA · 5 preguntas breves por bloque. ACS · 3 preguntas con dos opciones por bloque. Ambos tienen pistas privadas y repaso en Materiales.</p>
+  ${S.config.nivelesProtegidos ? '<p class="ok">🔒 Niveles protegidos: cada alumno solo puede leer el suyo.</p>' : '<div class="aviso">Los niveles todavía están en la lista que reciben los alumnos. Publica antes la regla «niveles» en Firebase.<br><button class="btn sm" style="margin-top:8px" onclick="protegerNiveles()">🔒 Proteger niveles</button></div>'}
   <table>${med.map(a => `<tr><td>${esc(a.nombre)}</td><td><select onchange="setNivel('${a.key}',this.value)">${['—', 'PRA', 'ACS'].map((l, i) => `<option value="${i}" ${nivelDe(a.key) === i ? 'selected' : ''}>${l}</option>`).join('')}</select></td></tr>`).join('')}</table></details>` : ''}
   <div class="card"><h2>👥 Alumnos (desde Classroom)</h2><table>${CLASES.map(c => `<tr><td>${c}</td><td>${alumnosDe(c).length} alumnos</td></tr>`).join('')}</table><div style="margin-top:10px">${cls}</div>
   <p class="small" style="margin-top:8px">Se guarda nombre y correo del colegio de cada alumno para que entre con su cuenta.</p>
@@ -3514,7 +3555,17 @@ async function descargarCodigos(button) {
 // Ayudas para copiar la configuración, guardar un ajuste, el nivel de un alumno y las jornadas.
 function cfgCopia() { return clone(S.config || CONFIG_DEFECTO); }
 async function setCfg(k, v) { await guardarConfig({ [k]: v }); }
-async function setNivel(k, v) { await store.set(`alumnos/${S.clase}/${k}/n`, Number(v) || null); toast('Guardado'); }
+// Guarda el nivel: en el sitio protegido si ya se ha hecho el cambio y, si no, en la lista.
+async function setNivel(k, v) { await store.set(S.config.nivelesProtegidos ? `niveles/${S.clase}/${k}` : `alumnos/${S.clase}/${k}/n`, Number(v) || null); toast('Guardado'); }
+// Pasa los niveles de todos los grupos al sitio protegido y los borra de las listas, todo en una sola operación.
+async function protegerNiveles() {
+  if (!S.user?.profe) return;
+  if (!confirm('¿Proteger los niveles? Hazlo solo si ya has publicado la regla «niveles» en Firebase y no hay duelos en marcha.')) return;
+  const o = { 'config/nivelesProtegidos': true };
+  CLASES.forEach(c => Object.entries(S.alumnos[c] || {}).forEach(([k, a]) => { if (a.n) { o[`niveles/${c}/${k}`] = Number(a.n); o[`alumnos/${c}/${k}/n`] = null; } }));
+  try { await store.update(o); toast('🔒 Niveles protegidos. Los alumnos deben recargar la página.'); }
+  catch (e) { console.error(e); toast('No se pudieron proteger los niveles. No se ha cambiado nada.'); }
+}
 async function activarJornada(j) { await guardarConfig({ jornadaActiva: Number(j) }); }
 async function nuevaJornada() { await guardarConfig({ numJornadas: (S.config.numJornadas || 3) + 1 }); }
 
