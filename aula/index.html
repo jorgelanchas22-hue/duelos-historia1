@@ -1411,6 +1411,8 @@ const S = {
   apuntes: {}, notas: {}, asistencia: {}, duelos: {}, incidencias: {},
   // Niveles por grupo: el profesor los recibe todos; cada alumno, solo el suyo. nivelListo indica si ya han llegado.
   niveles: {}, nivelListo: false,
+  // Insignias de entrenamiento del grupo: alumno → bloque → fecha. insigniasListo indica si Firebase permite leerlas.
+  insignias: {}, insigniasListo: false,
   // Preguntas creadas por el alumnado.
   propias: {}, propuestas: {}, extra: {}, borrador: {}, editProp: {},
   // Selecciones de pantalla: duelo, bloques, respuestas visibles y tanda de preguntas.
@@ -1491,7 +1493,7 @@ function escuchaClase() {
   subsClase.forEach(f => f()); subsClase = [];
   if (!S.user?.profe && !S.user?.clase && !DEMO) return;
   const c = S.clase; S.apuntes = {}; S.duelos = {}; S.asistencia = {}; S.incidencias = {}; S.notas = {}; S.propias = {}; S.propuestas = {}; S.extra = {};
-  S.niveles = {}; S.nivelListo = false;
+  S.niveles = {}; S.nivelListo = false; S.insignias = {}; S.insigniasListo = false;
   if (PROPUESTAS) subsClase.push(store.on('extra/' + c, v => { S.extra = v || {}; registrarExtra(); render(); }));
   S.resumenApuntes = {};
   // El profesor recibe los apuntes de todos los grupos; el alumno, solo los del suyo.
@@ -1500,7 +1502,7 @@ function escuchaClase() {
       if (S.clase !== c || !S.user) return;
       if (grupo === c) S.apuntes = v || {};
       S.resumenApuntes[grupo] = v || {};
-      prepararPreguntas();
+      prepararPreguntas(); enviarInsignias();
       if (grupo === c || S.vista === 'noticias') render();
     }));
   }
@@ -1509,9 +1511,11 @@ function escuchaClase() {
   // Niveles. Si las reglas de Firebase aún no permiten leerlos, se usa el dato antiguo de la lista.
   if (S.user) {
     const propio = S.user.key, profe = S.user.profe;
-    const listo = v => { S.niveles = profe ? v || {} : { [c]: { [propio]: v } }; S.nivelListo = true; render(); prepararPreguntas(); };
+    const listo = v => { S.niveles = profe ? v || {} : { [c]: { [propio]: v } }; S.nivelListo = true; render(); prepararPreguntas(); enviarInsignias(); };
     subsClase.push(store.on(profe ? 'niveles' : 'niveles/' + c + '/' + propio, listo, () => listo(null)));
   }
+  // Insignias. Si falta la regla en Firebase, la app sigue funcionando y el alumno ve solo las de su navegador.
+  if (S.user) subsClase.push(store.on('insignias/' + c, v => { S.insignias = v || {}; S.insigniasListo = true; render(); enviarInsignias(); }, () => { S.insignias = {}; S.insigniasListo = false; render(); }));
   // El profesor ve las incidencias y notas del grupo; cada alumno, solo sus notas.
   if (S.user && S.user.profe) {
     subsClase.push(store.on('incidencias/' + c, v => { S.incidencias = v || {}; render(); }));
@@ -1576,7 +1580,7 @@ function salir() { if (DEMO) { S.user = null; render(); return; } firebase.app('
 // Revisa la configuración recibida y completa los valores que falten.
 function normConfig(v) {
   if (!v) return clone(CONFIG_DEFECTO);
-  return { jornadaActiva: Number(v.jornadaActiva) || 1, numJornadas: Number(v.numJornadas) || 3, minBloques: Math.min(10, Math.max(1, Number(v.minBloques) || 5)), objetivoDuelos: Math.max(1, Number(v.objetivoDuelos) || 6), retoLibre: !!v.retoLibre, parejas: v.parejas || {}, bloquesHoy: v.bloquesHoy || {}, nivelesProtegidos: !!v.nivelesProtegidos };
+  return { jornadaActiva: Number(v.jornadaActiva) || 1, numJornadas: Number(v.numJornadas) || 3, minBloques: Math.min(10, Math.max(1, Number(v.minBloques) || 5)), objetivoDuelos: Math.max(1, Number(v.objetivoDuelos) || 6), retoLibre: !!v.retoLibre, parejas: v.parejas || {}, bloquesHoy: v.bloquesHoy || {}, reto: v.reto || {}, nivelesProtegidos: !!v.nivelesProtegidos };
 }
 // ===================== DATOS DERIVADOS =====================
 // Cálculos que se obtienen a partir de los datos guardados en S.
@@ -1666,11 +1670,13 @@ function candidatas(d) {
   return todas.slice(r * 6, r * 6 + 6);
 }
 // Nota media de tres criterios: apuntes (ap), aciertos (ac) y participación (pa).
+// Sin ningún duelo confirmado no hay nota ni participación: queda pendiente.
 function rubrica(x, objetivo) {
   const ap = x.val >= 10 ? 10 : x.val >= 8 ? 7 : x.val >= 5 ? 5 : 2;
   const pc = x.intentos ? x.aciertos / x.intentos * 100 : null;
   const ac = pc == null ? null : pc >= 75 ? 10 : pc >= 50 ? 7 : pc >= 25 ? 5 : 2;
   const j = x.jugados.length / objetivo, pa = j >= 1 ? 10 : j >= 2 / 3 ? 7 : j >= 1 / 3 ? 5 : 2;
+  if (!x.jugados.length) return { ap, ac: null, pa: null, nota: null };
   const v = [ap, ac, pa].filter(n => n != null);
   return { ap, ac, pa, nota: Math.round(v.reduce((s, n) => s + n, 0) / v.length * 10) / 10 };
 }
@@ -2789,7 +2795,7 @@ function preguntasPDF(alcance) {
 function nuevaTanda() { const niv = S.user.profe ? (S.vistaBanco || 0) : nivelDe(S.user.key); let p = bancoNivel(niv).filter(q => q.bloque === S.bloquePreg); if (niv === 0) p = p.concat(extraDe([S.bloquePreg])); S.tanda = barajar(p.map(q => q.id), Math.random()).slice(0, 5); S.verResp = {}; render(); }
 
 // ---------- Entrenamiento (alumno) ----------
-// El progreso de entrenamiento se guarda en este navegador y no cuenta para la nota.
+// El progreso de entrenamiento se guarda en este navegador y no cuenta para la nota. A Firebase solo van las insignias.
 // Rival ficticio del entrenamiento, con su probabilidad de acierto y sus frases.
 const RIVAL = { nombre: 'Martín el Cronista', cara: '📜', acierto: 0.65,
   frases: { inicio: ['He leído todas las crónicas de la ciudad. ¿Te atreves?', 'Los gremios me deben favores… y las preguntas me las sé todas.', 'Afila la memoria, que hoy no perdono.'],
@@ -2815,12 +2821,74 @@ function estudioDe() {
 // Según la última respuesta, una pregunta está dominada o es un fallo por repasar.
 const dominada = (m, id) => (m[id] || {}).u === 'si';
 const fallada = (m, id) => ['no', 'medio'].includes((m[id] || {}).u);
+// ---------- Insignias y reto de clase ----------
+// Día local, para distinguir repasos hechos en días diferentes.
+const hoyLocal = () => { const f = new Date(); return [f.getFullYear(), f.getMonth() + 1, f.getDate()].join('-'); };
+// Una pregunta está afianzada si se ha sabido en dos días distintos y la última vez también se sabía.
+const afianzada = (m, id) => dominada(m, id) && (m[id].d || []).length >= 2;
+// Preguntas afianzadas de un bloque y las que hacen falta: el 80 % de las de su nivel.
+function avanceInsignia(b, m = entLeer()) {
+  const qs = bancoNivel(nivelDe(S.user.key)).filter(q => q.bloque === b);
+  return { van: qs.filter(q => afianzada(m, q.id)).length, faltan: Math.ceil(qs.length * 0.8) };
+}
+// Insignia ya guardada o conseguida en este navegador.
+function tieneInsignia(b, m = entLeer()) {
+  if (S.insignias[S.user.key]?.[b]) return true;
+  const a = avanceInsignia(b, m); return a.faltan > 0 && a.van >= a.faltan;
+}
+// Guarda las insignias conseguidas que aún no estén en la base de datos.
+const enviandoInsignias = new Set();
+async function enviarInsignias() {
+  if (!S.user || S.user.profe || !S.nivelListo || !S.insigniasListo) return;
+  const c = S.clase, k = S.user.key, m = entLeer();
+  for (const b of validados(k)) {
+    const id = [c, k, b].join('/');
+    if (S.insignias[k]?.[b] || enviandoInsignias.has(id) || !tieneInsignia(b, m)) continue;
+    enviandoInsignias.add(id);
+    try { await store.set('insignias/' + id, Date.now()); toast('🏅 ¡Insignia del bloque ' + b + ' conseguida!'); }
+    catch (e) { console.error(e); toast('No se pudo guardar la insignia. Se intentará de nuevo al recargar.'); continue; }
+    enviandoInsignias.delete(id);
+  }
+}
+// Reto del grupo: meta y premio que fija el profesor, y total de insignias de los alumnos en activo.
+function retoDe(c = S.clase) {
+  const r = S.config.reto?.[c] || {};
+  return { meta: Number(r.meta) || 150, premio: r.premio || '', total: alumnosDe(c).reduce((n, a) => n + Object.keys(S.insignias[a.key] || {}).length, 0) };
+}
+// Barra del reto, común para alumnos y profesor.
+function retoHTML() {
+  const { meta, premio, total } = retoDe(), pct = Math.min(100, Math.round(100 * total / meta));
+  return `<p>Entre todo el grupo: <b>${total} de ${meta}</b> insignias</p>
+    <div style="background:#E5E7EB;border-radius:8px;height:12px;margin:6px 0"><div style="width:${pct}%;background:#B45309;height:12px;border-radius:8px"></div></div>
+    ${premio ? `<p>🎁 Premio: <b>${esc(premio)}</b></p>` : ''}${total >= meta ? '<p class="ok">🎉 ¡Reto conseguido!</p>' : ''}`;
+}
+// Tarjeta del profesor: reto del grupo e insignias de cada alumno.
+function tarjetaInsigniasProfe() {
+  if (!S.insigniasListo) return '<div class="card"><h2>🏅 Insignias y reto de clase</h2><p class="small">Para activarlas, publica la regla «insignias» en Firebase y recarga la página.</p></div>';
+  const { meta, premio } = retoDe();
+  return `<div class="card"><h2>🏅 Insignias y reto de clase · ${S.clase}</h2>${retoHTML()}
+  <form class="row" data-keep style="margin:10px 0" onsubmit="event.preventDefault();guardarReto(this)">
+    <label>Meta de insignias <input type="number" name="meta" min="1" max="999" required value="${meta}" style="width:6rem"></label>
+    <label>Premio <input name="premio" maxlength="120" value="${esc(premio)}" placeholder="Ej.: elegir el juego del viernes"></label>
+    <button class="btn sm">Guardar reto</button></form>
+  <p class="small">Las insignias no cuentan para la nota. Cada alumno se corrige solo: antes de dar el premio, haz dos o tres preguntas al azar en voz alta.</p>
+  <details><summary>Insignias de cada alumno</summary><table><tr><th>Alumno</th><th>Total</th><th>Bloques</th></tr>${alumnosDe(S.clase).map(a => { const bs = TODOS.filter(b => S.insignias[a.key]?.[b]);
+    return `<tr><td>${esc(corto(a.nombre))}</td><td><b>${bs.length}</b></td><td class="small">${bs.join(', ') || '—'}</td></tr>`; }).join('')}</table></details></div>`;
+}
+// Guarda la meta y el premio del grupo que se está viendo.
+async function guardarReto(form) {
+  const meta = form.elements.meta.valueAsNumber, premio = form.elements.premio.value.trim();
+  if (!S.user?.profe || !Number.isInteger(meta) || meta < 1) return;
+  try { await guardarConfig({ ['reto/' + S.clase]: { meta, premio } }); document.activeElement?.blur(); render(); toast('Reto guardado.'); }
+  catch (e) { console.error(e); toast('No se pudo guardar el reto.'); }
+}
 // Tarjeta de progreso que aparece en Inicio.
 function tarjetaEntreno() {
   const { qs } = estudioDe(); if (!qs.length) return '';
   const m = entLeer(), dom = qs.filter(q => dominada(m, q.id)).length, pct = Math.round(100 * dom / qs.length);
   return `<div class="card"><h2>🎯 Entrenamiento</h2><p>Dominas <b>${dom} de ${qs.length}</b> preguntas</p>
     <div style="background:#E5E7EB;border-radius:8px;height:12px;margin:6px 0"><div style="width:${pct}%;background:#2E7D4F;height:12px;border-radius:8px"></div></div>
+    <p>🏅 Insignias: <b>${TODOS.filter(b => tieneInsignia(b, m)).length} de 10</b></p>${S.insigniasListo ? retoHTML() : ''}
     <button class="btn sm" onclick="ir('entrenar')">Entrenar ahora</button></div>`;
 }
 // Pestaña Entrenar: modos de juego y progreso por bloque.
@@ -2828,25 +2896,27 @@ function vistaEntrenar() {
   if (S.ent) return vistaEntSesion();
   const { qs, ok } = estudioDe();
   if (!qs.length) return `<div class="card"><h2>🎯 Entrenar</h2><p>Todavía no tienes bloques validados. Cuando el profesor valide tus apuntes podrás entrenar sus preguntas aquí.</p></div>`;
-  const m = entLeer(), fallos = qs.filter(q => fallada(m, q.id)).length;
+  const prof = S.user.profe, m = entLeer(), fallos = qs.filter(q => fallada(m, q.id)).length;
   const barras = ok.map(b => { const t = qs.filter(q => q.bloque === b); if (!t.length) return ''; const d = t.filter(q => dominada(m, q.id)).length, pc = Math.round(100 * d / t.length);
-    return `<div style="display:grid;grid-template-columns:2.2rem 1fr 3.5rem;gap:8px;align-items:center;margin:5px 0"><b>B${b}</b><div style="background:#E5E7EB;border-radius:8px;height:12px" title="${esc(BLOQUES[b - 1].t)}"><div style="width:${pc}%;background:${pc === 100 ? '#2E7D4F' : '#1D4E89'};height:12px;border-radius:8px"></div></div><span class="small">${d}/${t.length}</span></div>`; }).join('');
+    const a = prof ? null : avanceInsignia(b, m);
+    return `<div style="display:grid;grid-template-columns:2.2rem 1fr 3.5rem 4.5rem auto;gap:8px;align-items:center;margin:5px 0"><b>B${b}</b><div style="background:#E5E7EB;border-radius:8px;height:12px" title="${esc(BLOQUES[b - 1].t)}"><div style="width:${pc}%;background:${pc === 100 ? '#2E7D4F' : '#1D4E89'};height:12px;border-radius:8px"></div></div><span class="small">${d}/${t.length}</span><span class="small">${!a ? '' : tieneInsignia(b, m) ? '🏅' : `🏅 ${a.van}/${a.faltan}`}</span><button class="btn sec sm" onclick="entEmpezar('bloque',${b})">Entrenar</button></div>`; }).join('');
   const rec = entLeer()._record || 0;
   return `<div class="card"><h2>🎯 Entrena para los duelos</h2>
-  <p class="small" style="margin-bottom:10px">Como en un duelo de verdad: lee la pregunta, <b>responde en voz alta o en tu cabeza</b>, mira la solución y sé sincero al marcar cómo te ha ido. Solo tú ves esto y <b>no cuenta para la nota</b>.</p>
+  <p class="small" style="margin-bottom:10px">Como en un duelo de verdad: lee la pregunta, <b>responde en voz alta o en tu cabeza</b>, mira la solución y sé sincero al marcar cómo te ha ido. El profesor solo ve tus insignias, no tus respuestas, y <b>nada de esto cuenta para la nota</b>.</p>
   <div class="grid2">
     <div class="card" style="background:#F9FAFB"><h3>⚔️ Duelo contra el Cronista</h3><p class="small">${RIVAL.cara} <i>${esc(RIVAL.nombre)}</i> te reta: hasta 6 preguntas por cabeza. ¿Quién sabe más del Tema 6?</p><button class="btn" style="margin-top:8px" onclick="entEmpezar('duelo')">¡Al duelo!</button></div>
     <div class="card" style="background:#F9FAFB"><h3>🔁 Mis fallos</h3><p class="small">Las preguntas que marcaste como «No la sabía» o «A medias». Tienes <b>${fallos}</b>.</p><button class="btn ${fallos ? '' : 'sec'}" style="margin-top:8px" ${fallos ? '' : 'disabled'} onclick="entEmpezar('fallos')">Repasar fallos</button></div>
     <div class="card" style="background:#F9FAFB"><h3>⏱️ Contrarreloj</h3><p class="small">60 segundos: ¿cuántas sabes? Tu récord: <b>${rec}</b>.</p><button class="btn" style="margin-top:8px" onclick="entEmpezar('reloj')">¡Empieza!</button></div>
   </div></div>
-  <div class="card"><h2>📈 Lo que ya dominas</h2><p class="small" style="margin-bottom:6px">Una pregunta está dominada cuando la última vez la marcaste como «La sabía».</p>${barras}
-  <p style="margin-top:10px"><button class="btn sec sm" onclick="if(confirm('¿Borrar tu progreso de entrenamiento en este dispositivo?')){localStorage.removeItem(entKey());render()}">Reiniciar mi progreso</button></p></div>`;
+  <div class="card"><h2>📈 Lo que ya dominas</h2><p class="small" style="margin-bottom:6px">Una pregunta está dominada cuando la última vez la marcaste como «La sabía».</p>${prof ? '' : '<p class="small" style="margin-bottom:6px">🏅 <b>Insignia del bloque:</b> consigue saber el 80 % de sus preguntas en dos días distintos. El número indica cuántas llevas y cuántas necesitas.</p>'}${barras}
+  <p style="margin-top:10px"><button class="btn sec sm" onclick="if(confirm('¿Borrar tu progreso de entrenamiento en este dispositivo?')){localStorage.removeItem(entKey());render()}">Reiniciar mi progreso</button></p></div>${!prof && S.insigniasListo ? `<div class="card"><h2>🤝 Reto de clase · ${S.clase}</h2>${retoHTML()}</div>` : ''}`;
 }
-// Empieza una sesión: «duelo», «fallos» o «reloj».
-function entEmpezar(modo) {
+// Empieza una sesión: «duelo», «fallos», «reloj» o «bloque» (todas las preguntas de uno).
+function entEmpezar(modo, bloque) {
   const { qs } = estudioDe(), m = entLeer();
   let cola;
   if (modo === 'fallos') cola = barajar(qs.filter(q => fallada(m, q.id)).map(q => q.id), Math.random());
+  else if (modo === 'bloque') cola = barajar(qs.filter(q => q.bloque === bloque).map(q => q.id), Math.random());
   else {
     // primero las falladas y las nunca vistas; después el resto
     const peso = q => fallada(m, q.id) ? 0 : !m[q.id] ? 1 : 2;
@@ -2854,7 +2924,7 @@ function entEmpezar(modo) {
     if (modo === 'duelo') cola = barajar(cola.slice(0, Math.max(6, Math.ceil(cola.length / 3))), Math.random()).slice(0, 6);
   }
   if (!cola.length) { toast('No hay preguntas para este modo.'); return; }
-  S.ent = { modo, cola, i: 0, ver: false, res: [], rival: modo === 'duelo' ? cola.map(() => Math.random() < RIVAL.acierto ? 1 : (Math.random() < .5 ? 0.5 : 0)) : [], fin: false, frase: azar(RIVAL.frases.inicio), hasta: modo === 'reloj' ? Date.now() + 60000 : 0 };
+  S.ent = { modo, bloque, cola, i: 0, ver: false, res: [], rival: modo === 'duelo' ? cola.map(() => Math.random() < RIVAL.acierto ? 1 : (Math.random() < .5 ? 0.5 : 0)) : [], fin: false, frase: azar(RIVAL.frases.inicio), hasta: modo === 'reloj' ? Date.now() + 60000 : 0 };
   if (modo === 'reloj') entReloj();
   render();
 }
@@ -2872,7 +2942,10 @@ function entReloj() {
 function entMarcar(v) {
   const e = S.ent; if (!e || e.fin) return;
   const id = e.cola[e.i], m = entLeer(), x = m[id] || { si: 0, no: 0 };
-  x.u = v; if (v === 'si') x.si = (x.si || 0) + 1; else x.no = (x.no || 0) + 1; m[id] = x; entGuardar(m);
+  x.u = v; if (v === 'si') x.si = (x.si || 0) + 1; else x.no = (x.no || 0) + 1;
+  // Guarda hasta dos días distintos en los que se ha sabido; sirven para la insignia.
+  if (v === 'si' && (x.d || []).length < 2 && !(x.d || []).includes(hoyLocal())) x.d = [...(x.d || []), hoyLocal()];
+  m[id] = x; entGuardar(m); enviarInsignias();
   e.res.push({ id, v }); e.i++; e.ver = false;
   if (e.modo === 'reloj' && e.i >= e.cola.length) { e.cola = e.cola.concat(barajar(e.cola, Math.random())); }
   if (e.i >= e.cola.length || (e.modo === 'reloj' && Date.now() >= e.hasta)) { entFin(); return; }
@@ -2901,13 +2974,13 @@ function vistaEntSesion() {
     else cab = `<div class="enun" style="text-align:center">🔁 Repaso terminado</div><p style="text-align:center;font-size:1.3rem">Ahora sabes <b>${sabia}</b> de ${e.res.length}</p>`;
     return `<div class="card">${cab}
       ${fallos.length ? `<h3 style="margin-top:12px">Para repasar</h3>${fallos.map(r => { const q = qOf(r.id); return `<div style="border-bottom:1px solid #E5E7EB;padding:8px 0"><span class="small">Bloque ${q.bloque}</span><div><b>${esc(q.enunciado)}</b></div><div class="small" style="color:#166534">${esc(q.respuesta)}${q.explicacion ? `<div class="small">Explicación para repasar: ${esc(q.explicacion)}</div>` : ""}${ampliarSolucion(q)}</div></div>`; }).join('')}` : '<p style="text-align:center">¡Todo perfecto! 💪</p>'}
-      <div class="row" style="margin-top:12px;justify-content:center"><button class="btn" onclick="entEmpezar('${e.modo}')">Otra vez</button><button class="btn sec" onclick="entSalir()">Volver</button></div></div>`;
+      <div class="row" style="margin-top:12px;justify-content:center"><button class="btn" onclick="entEmpezar('${e.modo}',${e.bloque || 0})">Otra vez</button><button class="btn sec" onclick="entSalir()">Volver</button></div></div>`;
   }
   const q = qOf(e.cola[e.i]);
   const top = e.modo === 'duelo'
     ? `<div class="row" style="justify-content:space-between"><b>Pregunta ${e.i + 1} de ${e.cola.length}</b><span>Tú <b>${fmtP(puntos(e.res.map(r => MARCAS[r.v])))}</b> · ${RIVAL.cara} <b>${fmtP(puntos(e.rival.slice(0, e.i)))}</b></span></div>${e.i === 0 && !e.ver ? `<p class="small" style="margin-top:6px">${RIVAL.cara} <i>«${esc(e.frase)}»</i></p>` : ''}`
     : e.modo === 'reloj' ? `<div class="row" style="justify-content:space-between"><b>⏱️ <span id="entT">${Math.max(0, Math.ceil((e.hasta - Date.now()) / 1000))} s</span></b><span>Sabías: <b>${e.res.filter(r => r.v === 'si').length}</b></span></div>`
-    : `<div class="row" style="justify-content:space-between"><b>🔁 Fallo ${e.i + 1} de ${e.cola.length}</b></div>`;
+    : `<div class="row" style="justify-content:space-between"><b>${e.modo === 'bloque' ? '📖 Pregunta' : '🔁 Fallo'} ${e.i + 1} de ${e.cola.length}</b></div>`;
   const ultimoRival = e.modo === 'duelo' && e.i > 0 && !e.ver ? `<p class="small">${RIVAL.cara} En su turno, el Cronista ${e.rival[e.i - 1] === 1 ? 'acertó ✅' : e.rival[e.i - 1] === 0.5 ? 'acertó a medias 🤏' : 'falló ❌'}.</p>` : '';
   return `<div class="card">${top}${ultimoRival}
     <div class="small" style="margin-top:10px">Bloque ${q.bloque}. ${esc((BLOQUES[q.bloque - 1] || {}).t || '')}${q.deClase ? ' · ✍️ de la clase' : ''}</div>
@@ -3253,16 +3326,16 @@ function vistaIncidencias() {
 // Resultados y notas de la rúbrica de cada alumno.
 function vistaResultados() {
   const cl = clasificacion(S.clase).slice().sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')), obj = S.config.objetivoDuelos || 6;
-  return `<div class="card"><h2>📊 Resultados · ${S.clase}</h2><p class="small" style="margin-bottom:8px">Rúbrica de tres criterios con el mismo peso y valores 10 · 7 · 5 · 2; la nota es la media. <b>Apuntes:</b> 10 bloques = 10 · 8–9 = 7 · 5–7 = 5 · menos = 2. <b>Aprendizaje</b> (aciertos al responder): ≥75 % = 10 · ≥50 % = 7 · ≥25 % = 5 · menos = 2. <b>Participación</b> (duelos jugados sobre ${obj}): todos = 10 · ≥2/3 = 7 · ≥1/3 = 5 · menos = 2. Ganar o perder en la liga no cuenta en la nota.</p>
+  return `<div class="card"><h2>📊 Resultados · ${S.clase}</h2><p class="small" style="margin-bottom:8px">Rúbrica de tres criterios con el mismo peso y valores 10 · 7 · 5 · 2; la nota es la media. <b>Apuntes:</b> 10 bloques = 10 · 8–9 = 7 · 5–7 = 5 · menos = 2. <b>Aprendizaje</b> (aciertos al responder): ≥75 % = 10 · ≥50 % = 7 · ≥25 % = 5 · menos = 2. <b>Participación</b> (duelos jugados sobre ${obj}): todos = 10 · ≥2/3 = 7 · ≥1/3 = 5 · menos = 2. Ganar o perder en la liga no cuenta en la nota. <b>Pendiente:</b> todavía no tiene ningún duelo confirmado.</p>
   <div style="overflow-x:auto"><table><tr><th>Alumno</th><th>Apuntes</th><th>Aciertos</th><th>Jugados</th><th>Faltas</th><th>C1 Apuntes</th><th>C2 Aprendizaje</th><th>C3 Participación</th><th>Nota</th><th>Liga</th><th></th></tr>
-  ${cl.map(x => `<tr><td>${esc(corto(x.nombre))}</td><td>${x.val}/10</td><td>${x.intentos ? `${x.aciertos}/${x.intentos} (${Math.round(x.aciertos / x.intentos * 100)}%)` : '—'}</td><td>${x.jugados.length}</td><td>${x.faltas}</td><td>${x.rub.ap}</td><td>${x.rub.ac ?? '—'}</td><td>${x.prueba ? '—' : x.rub.pa}</td><td><b>${x.prueba ? '—' : x.rub.nota}</b></td><td class="small">${x.V}V ${x.D}D · ${x.pts} pts</td><td>${x.prueba ? `<button class="btn sm" style="background:#B45309" onclick="pruebaAlternativa('${x.key}')">📝 Prueba</button>` : ''}</td></tr>`).join('')}</table></div>
+  ${cl.map(x => `<tr><td>${esc(corto(x.nombre))}</td><td>${x.val}/10</td><td>${x.intentos ? `${x.aciertos}/${x.intentos} (${Math.round(x.aciertos / x.intentos * 100)}%)` : '—'}</td><td>${x.jugados.length}</td><td>${x.faltas}</td><td>${x.rub.ap}</td><td>${x.rub.ac ?? '—'}</td><td>${x.prueba ? '—' : x.rub.pa ?? '—'}</td><td><b>${x.prueba ? '—' : x.rub.nota ?? 'Pendiente'}</b></td><td class="small">${x.V}V ${x.D}D · ${x.pts} pts</td><td>${x.prueba ? `<button class="btn sm" style="background:#B45309" onclick="pruebaAlternativa('${x.key}')">📝 Prueba</button>` : ''}</td></tr>`).join('')}</table></div>
   <p class="small" style="margin-top:8px">Quien va a prueba alternativa no tiene nota de participación: pon la nota de la prueba en su lugar.</p>
-  <button class="btn sec sm" style="margin-top:10px" onclick="exportarCSV()">⬇️ Exportar CSV</button></div>${listaActas()}`;
+  <button class="btn sec sm" style="margin-top:10px" onclick="exportarCSV()">⬇️ Exportar CSV</button></div>${tarjetaInsigniasProfe()}${listaActas()}`;
 }
 // Descarga los resultados en un archivo CSV, que se abre con Excel.
 function exportarCSV() {
   const cl = clasificacion(S.clase).slice().sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')), rows = [['Alumno', 'Email', 'Medida', 'Apuntes validados', 'Aciertos', 'Intentos', 'Faltas', 'Jugados', 'Victorias', 'Derrotas', 'Puntos liga', 'C1 Apuntes', 'C2 Aprendizaje', 'C3 Participación', 'Nota', 'Prueba alternativa']];
-  cl.forEach(x => rows.push([x.nombre, x.email || '', ['', 'PRA', 'ACS'][nivelDe(x.key)], x.val, x.aciertos, x.intentos, x.faltas, x.jugados.length, x.V, x.D, x.pts, x.rub.ap, x.rub.ac ?? '', x.prueba ? '' : x.rub.pa, x.prueba ? '' : String(x.rub.nota).replace('.', ','), x.prueba ? 'Sí' : 'No']));
+  cl.forEach(x => rows.push([x.nombre, x.email || '', ['', 'PRA', 'ACS'][nivelDe(x.key)], x.val, x.aciertos, x.intentos, x.faltas, x.jugados.length, x.V, x.D, x.pts, x.rub.ap, x.rub.ac ?? '', x.prueba ? '' : x.rub.pa ?? '', x.prueba ? '' : String(x.rub.nota ?? 'Pendiente').replace('.', ','), x.prueba ? 'Sí' : 'No']));
   const csv = '﻿' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `duelos_tema6_${S.clase}.csv`; a.click();
 }
