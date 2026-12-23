@@ -2228,6 +2228,39 @@ const OBRAS_GOTICO = [
     "Vidrieras de la Catedral de Girona"
   ]
 ];
+// Dónde está cada obra: mismo orden que OBRAS_GOTICO.
+const LUGARES_GOTICO = [
+  ["París (Francia)", "París (Francia), en la portada central de la fachada principal", "París (Francia), dentro de la catedral"],
+  ["Chartres (Francia)", "Chartres (Francia), en la fachada oeste de la catedral", "Chartres (Francia), dentro de la catedral"],
+  ["Reims (Francia)", "Reims (Francia), en la fachada principal de la catedral", "Reims (Francia), dentro de la catedral"],
+  ["Amiens (Francia)", "Amiens (Francia), en la portada central de la catedral", "Amiens (Francia), dentro de la catedral"],
+  ["París (Francia)", "París (Francia), dentro de la Sainte-Chapelle", "París (Francia), dentro de la Sainte-Chapelle"],
+  ["Bourges (Francia)", "Bourges (Francia), en la portada central de la catedral", "Bourges (Francia), dentro de la catedral"],
+  ["Laon (Francia)", "Laon (Francia), en las torres de la catedral", "Laon (Francia), dentro de la catedral"],
+  ["Sens (Francia)", "Sens (Francia), en la fachada de la catedral", "Sens (Francia), dentro de la catedral"],
+  ["Beauvais (Francia)", "Beauvais (Francia), en la catedral", "Beauvais (Francia), dentro de la catedral"],
+  ["Saint-Denis, junto a París (Francia)", "Saint-Denis, junto a París (Francia), dentro de la basílica", "Saint-Denis, junto a París (Francia), dentro de la basílica"],
+  ["Florencia (Italia)", "Pisa (Italia), dentro del Baptisterio, junto a la catedral", "Florencia (Italia), dentro de la basílica, en las capillas Bardi y Peruzzi"],
+  ["Siena (Italia)", "Siena (Italia), dentro de la catedral", "Siena (Italia). La vidriera original de Duccio está en el Museo dell’Opera; en la catedral hay una copia"],
+  ["Padua (Italia)", "Padua (Italia), en iglesias como la de los Eremitani y la basílica de San Antonio", "Padua (Italia), dentro de la capilla"],
+  ["Colonia (Alemania)", "Colonia (Alemania), dentro de la catedral, tras el altar mayor", "Colonia (Alemania), dentro de la catedral"],
+  ["Estrasburgo (Francia)", "Estrasburgo (Francia), dentro de la catedral", "Estrasburgo (Francia), dentro de la catedral"],
+  ["Praga (República Checa)", "Praga (República Checa), dentro de la catedral, en el triforio", "Praga (República Checa), dentro de la catedral"],
+  ["Viena (Austria)", "Viena (Austria), dentro de la catedral", "Viena (Austria)"],
+  ["Milán (Italia)", "Milán (Italia), en la catedral", "Milán (Italia), dentro de la catedral"],
+  ["Londres (Reino Unido)", "Londres (Reino Unido), dentro de la abadía", "Londres (Reino Unido), en las galerías del museo de la abadía de Westminster"],
+  ["Dijon (Francia)", "Dijon (Francia), en la propia Cartuja de Champmol", "Dijon (Francia), en el Museo de Bellas Artes"],
+  ["Burgos (España)", "Burgos (España), en la fachada sur de la catedral", "Burgos (España), dentro de la catedral"],
+  ["León (España)", "León (España), en las portadas de la catedral", "León (España), dentro de la catedral"],
+  ["Toledo (España)", "Toledo (España), en la fachada norte de la catedral", "Toledo (España), dentro de la catedral"],
+  ["Barcelona (España)", "Barcelona (España), dentro de la catedral", "Barcelona (España), dentro de la catedral"],
+  ["Sevilla (España)", "Sevilla (España), en el exterior de la catedral", "Sevilla (España), dentro de la catedral"],
+  ["Palma, Mallorca (España)", "Palma, Mallorca (España), en el exterior de la catedral", "Palma, Mallorca (España), dentro de la catedral"],
+  ["Zaragoza (España)", "Zaragoza (España), dentro de La Seo", "Zaragoza (España), dentro de La Seo"],
+  ["Valencia (España)", "Valencia (España), en el exterior de la Lonja", "Londres (Reino Unido), en el Victoria and Albert Museum. Se hizo para Valencia"],
+  ["Salamanca (España)", "Salamanca (España), en la Catedral Vieja", "Salamanca (España), dentro de la Catedral Vieja"],
+  ["Girona (España)", "Girona (España), junto a la catedral", "Girona (España), dentro de la catedral"]
+];
 // Tablero de Padlet de cada grupo.
 const PADLETS_GOTICO = {
   "2ºA": "https://padlet.com/jorgelanchas1/arte-gotico-2-a-s0269gyda6kus5pn21uv",
@@ -2267,9 +2300,10 @@ function obrasGoticoHTML(numero) {
   const n = Number(numero);
   if (!Number.isInteger(n) || n < 1 || n > OBRAS_GOTICO.length) return '';
   const [arquitectura, escultura, pintura] = OBRAS_GOTICO[n - 1];
-  return `<li><strong>Arquitectura.</strong> ${esc(arquitectura)}</li>
-    <li><strong>Escultura.</strong> ${esc(escultura)}</li>
-    <li><strong>Pintura, miniatura o vidriera.</strong> ${esc(pintura)}</li>`;
+  const lugar = i => `<span class="small" style="display:block">📍 ${esc(LUGARES_GOTICO[n - 1][i])}</span>`;
+  return `<li><strong>Arquitectura.</strong> ${esc(arquitectura)}${lugar(0)}</li>
+    <li><strong>Escultura.</strong> ${esc(escultura)}${lugar(1)}</li>
+    <li><strong>Pintura, miniatura o vidriera.</strong> ${esc(pintura)}${lugar(2)}</li>`;
 }
 
 // Reproduce o detiene la narración de ejemplo con la voz del navegador.
